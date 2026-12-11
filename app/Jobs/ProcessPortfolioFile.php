@@ -196,11 +196,11 @@ class ProcessPortfolioFile implements ShouldQueue
 
             if ($marketSnapshot) {
                 Log::info('ProcessPortfolioFile: market risk context loaded.', [
-                    'id'               => $file->id,
-                    'market_date'      => $marketSnapshot->market_date->toDateString(),
-                    'market_label'     => $marketSnapshot->label,
-                    'market_score'     => $marketSnapshot->score,
-                    'multiplier_used'  => $marketSnapshot->multiplier(),
+                    'id' => $file->id,
+                    'market_date' => $marketSnapshot->market_date->toDateString(),
+                    'market_label' => $marketSnapshot->label,
+                    'market_score' => $marketSnapshot->score,
+                    'multiplier_used' => $marketSnapshot->multiplier(),
                 ]);
             } else {
                 Log::warning('ProcessPortfolioFile: no market risk snapshot found — using env default multiplier.', [
@@ -344,15 +344,15 @@ class ProcessPortfolioFile implements ShouldQueue
                     // so meta is complete in one write, no create-then-update.
                     $marketContext = $marketSnapshot ? [
                         'market_context' => [
-                            'date'            => $marketSnapshot->market_date->toDateString(),
-                            'score'           => $marketSnapshot->score,
-                            'score_smooth'    => $marketSnapshot->score_smooth,
-                            'label'           => $marketSnapshot->label,
-                            'warning_severity'=> $marketSnapshot->warning_severity,
-                            'warning_text'    => $marketSnapshot->warning_text,
-                            'vol_regime'      => $marketSnapshot->vol_regime,
-                            'dd_regime'       => $marketSnapshot->dd_regime,
-                            'market_regime'   => $marketSnapshot->market_regime,
+                            'date' => $marketSnapshot->market_date->toDateString(),
+                            'score' => $marketSnapshot->score,
+                            'score_smooth' => $marketSnapshot->score_smooth,
+                            'label' => $marketSnapshot->label,
+                            'warning_severity' => $marketSnapshot->warning_severity,
+                            'warning_text' => $marketSnapshot->warning_text,
+                            'vol_regime' => $marketSnapshot->vol_regime,
+                            'dd_regime' => $marketSnapshot->dd_regime,
+                            'market_regime' => $marketSnapshot->market_regime,
                             'multiplier_used' => $marketSnapshot->multiplier(),
                         ],
                     ] : [];

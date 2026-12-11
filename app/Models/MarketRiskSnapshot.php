@@ -19,8 +19,8 @@ class MarketRiskSnapshot extends Model
     ];
 
     protected $casts = [
-        'market_date'  => 'date',
-        'score'        => 'float',
+        'market_date' => 'date',
+        'score' => 'float',
         'score_smooth' => 'float',
     ];
 
@@ -31,12 +31,12 @@ class MarketRiskSnapshot extends Model
 
     public function multiplier(): float
     {
-        return match($this->label) {
-            'LOW'     => 1.00,
-            'MEDIUM'  => 1.08,
-            'HIGH'    => 1.15,
+        return match ($this->label) {
+            'LOW' => 1.00,
+            'MEDIUM' => 1.08,
+            'HIGH' => 1.15,
             'EXTREME' => 1.30,
-            default   => 1.05,
+            default => 1.05,
         };
     }
 }
