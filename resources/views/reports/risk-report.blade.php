@@ -19,9 +19,6 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
 .summary-unit { font-size: 11px; font-weight: 400; }
 .summary-note { font-size: 8px; font-weight: 400; color: #64748b; display: block; margin-top: 4px; }
 
-.risk-high { color: #dc2626; }
-.risk-medium { color: #d97706; }
-.risk-low { color: #16a34a; }
 .green { color: #16a34a; }
 .red { color: #dc2626; }
 
@@ -35,6 +32,11 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
 .assets-table tr.even td { background: #f8fafc; }
 
 .data-note { font-size: 8px; line-height: 1.5; color: #94a3b8; margin: -8px 0 14px; }
+
+.breakdown-table { width: 100%; border-collapse: collapse; font-size: 9px; margin-bottom: 14px; }
+.breakdown-table th { text-align: left; padding: 4px 7px; font-size: 8px; text-transform: uppercase; letter-spacing: .06em; color: #64748b; border-bottom: 1px solid #cbd5e1; font-weight: 700; }
+.breakdown-table td { padding: 4px 7px; border-bottom: 1px solid #e2e8f0; }
+.breakdown-table tr.total td { font-weight: bold; border-bottom: none; }
 
 .disclaimer { border: 1px solid #e2e8f0; background: #f8fafc; padding: 9px 12px; margin-top: 18px; font-size: 8px; line-height: 1.5; color: #64748b; }
 .disclaimer-title { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #475569; margin-bottom: 3px; }
@@ -56,7 +58,7 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
 </div>
 
 @php
-    $level = $riskScore->level();
+    $meta = $riskScore->meta ?? [];
     $largest = \App\Services\ReportHeadline::largestHolding($assets);
     $gainLoss = \App\Services\ReportHeadline::gainLoss($assets);
 @endphp
@@ -67,11 +69,16 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
             <span class="summary-label">Risk Score</span>
             <span class="summary-value">{{ number_format($riskScore->score, 0) }}<span class="summary-unit">/100</span></span>
         </td>
+        {{-- Equity exposure, not a band word: Low / Medium / High read as the
+             SEBI riskometer, which this score is not (ReportBreakdown). --}}
         <td>
-            <span class="summary-label">Risk Level</span>
-            <span class="summary-value {{ $level === 'HIGH' ? 'risk-high' : ($level === 'MEDIUM' ? 'risk-medium' : 'risk-low') }}">
-                {{ $level }}
-            </span>
+            <span class="summary-label">Equity exposure</span>
+            @if(isset($meta['equity_ratio_pct']))
+            <span class="summary-value">{{ number_format((float) $meta['equity_ratio_pct'], 1) }}<span class="summary-unit">%</span></span>
+            <span class="summary-note">of portfolio value</span>
+            @else
+            <span class="summary-value">—</span>
+            @endif
         </td>
         <td>
             <span class="summary-label">Largest holding</span>
@@ -96,6 +103,7 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
         </td>
     </tr>
 </table>
+<div class="data-note">{{ \App\Services\ReportBreakdown::RISKOMETER_NOTE }}</div>
 
 @php
     $provenance = \App\Services\ReportProvenance::for($assets, $clientSources ?? null);
@@ -118,9 +126,64 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
 </div>
 @endif
 
-@if(!empty($riskScore->meta['next_action']))
+@php $observations = \App\Services\ReportBreakdown::observations($meta, $largest, $assets->count()); @endphp
+@if($observations)
 <div class="section-heading">Observations</div>
-<div class="action-box">{{ $riskScore->meta['next_action'] }}</div>
+<div class="action-box">
+    @foreach($observations as $line)
+    {{ $line }}@if(!$loop->last)<br>@endif
+    @endforeach
+</div>
+@endif
+
+@if($assets->isNotEmpty())
+@php
+    $factors = \App\Services\ReportBreakdown::factors($meta);
+    $equityLine = \App\Services\ReportBreakdown::equityExposureLine($meta);
+@endphp
+{{-- The score's parts, each as a plain fact: the asset mix, the inputs to
+     concentration, and the four factors with the weights the calculator
+     applies (PortfolioRiskCalculator::W_*). Stored sub-scores only. --}}
+<div class="section-heading">Score Breakdown</div>
+<div class="action-box">
+    {{ \App\Services\ReportBreakdown::assetMixLine(\App\Services\ReportBreakdown::assetMix($assets)) }}<br>
+    @if($equityLine){{ $equityLine }}<br>@endif
+    @if($largest)Largest holding: {{ number_format($largest['share'], 1) }}% of portfolio value ({{ $largest['name'] }}) &middot; @endif{{ $assets->count() }} {{ Str::plural('holding', $assets->count()) }}
+</div>
+@if($factors)
+<table class="breakdown-table">
+    <thead>
+        <tr>
+            <th>Factor</th>
+            <th>What it measures</th>
+            <th style="text-align:right;">Sub-score</th>
+            <th style="text-align:right;">Weight</th>
+            <th style="text-align:right;">Points</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach($factors['rows'] as $row)
+        <tr>
+            <td style="font-weight:bold;">{{ $row['label'] }}</td>
+            <td style="color:#64748b;">{{ $row['measures'] }}</td>
+            <td style="text-align:right;">{{ number_format($row['score'], 1) }}</td>
+            <td style="text-align:right;">{{ number_format($row['weight'] * 100, 0) }}%</td>
+            <td style="text-align:right;">{{ number_format($row['points'], 1) }}</td>
+        </tr>
+        @endforeach
+        @if($factors['multiplier_line'])
+        <tr>
+            <td colspan="4">{{ $factors['multiplier_line'] }}</td>
+            <td style="text-align:right;">{{ number_format($factors['total'] * $factors['multiplier'], 1) }}</td>
+        </tr>
+        @endif
+        <tr class="total">
+            <td colspan="4">RiskSignal score (out of 100)</td>
+            <td style="text-align:right;">{{ number_format((float) $riskScore->score, 1) }}</td>
+        </tr>
+    </tbody>
+</table>
+@endif
 @endif
 
 @php $fallbackCount = (int) ($riskScore->meta['stock_risk_fallback_count'] ?? 0); @endphp
@@ -207,18 +270,18 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
             <th style="text-align:right;">Qty</th>
             <th style="text-align:right;">Current Value</th>
             <th style="text-align:right;">P&amp;L</th>
-            <th style="text-align:center;">Risk Score</th>
-            <th style="text-align:center;">Level</th>
+            <th style="text-align:center;">Risk score &amp; basis</th>
         </tr>
     </thead>
     <tbody>
         @foreach($assets as $i => $asset)
         @php
-            $lvlClass = match($asset->risk_level) { 'HIGH' => 'risk-high', 'MEDIUM' => 'risk-medium', default => 'risk-low' };
             $plPositive = ($asset->profit_loss ?? 0) >= 0;
             $stockRisk = $asset->meta['stock_risk'] ?? null;
             $lowConfidence = $stockRisk && ($stockRisk['confidence'] ?? 1.0) < 0.70;
             $isStale = $stockRisk && ($stockRisk['stale'] ?? false);
+            // A stock with no classification prints its basis in place of the number.
+            $scored = !($asset->asset_type === 'stock' && ($stockRisk['source'] ?? null) !== \App\Services\RiskEngine\AssetRiskScorer::SOURCE_LIVE);
         @endphp
         <tr class="{{ $i % 2 === 1 ? 'even' : '' }}">
             {{-- bold, not 600: DejaVu Sans ships regular and bold only, and dompdf falls back to Times for any other weight. --}}
@@ -230,14 +293,16 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; ma
             <td style="text-align:right;" class="{{ $plPositive ? 'green' : 'red' }}">
                 {{ $asset->profit_loss !== null ? \App\Support\IndianFormat::money($asset->profit_loss, signed: true) : '—' }}
             </td>
-            <td style="text-align:center;font-weight:700;" class="{{ $lvlClass }}">{{ number_format($asset->risk_score, 0) }}<br><span style="font-weight:400;color:#64748b;white-space:nowrap;">{{ \App\Services\ReportProvenance::scoreBasisLabel($asset) }}</span></td>
-            <td style="text-align:center;font-weight:700;font-size:8px;" class="{{ $lvlClass }}">
-                {{ $asset->risk_level }}
+            {{-- The number and where it came from; never a Low / Medium / High
+                 label, which would read as the SEBI riskometer. --}}
+            <td style="text-align:center;">
+                @if($scored)<span style="font-weight:700;">{{ number_format($asset->risk_score, 0) }}</span><br>@endif
+                <span style="color:#64748b;">{{ \App\Services\ReportBreakdown::holdingBasis($asset) }}</span>
                 @if($lowConfidence)
-                    <br><span style="font-weight:400;color:#d97706;">&#9888; Low confidence</span>
+                    <br><span style="color:#d97706;">&#9888; Limited underlying data</span>
                 @endif
                 @if($isStale)
-                    <br><span style="font-weight:400;color:#94a3b8;">Data may be outdated</span>
+                    <br><span style="color:#94a3b8;">Data may be outdated</span>
                 @endif
             </td>
         </tr>

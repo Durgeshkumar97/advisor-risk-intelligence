@@ -7,12 +7,14 @@ Your portfolio risk analysis is complete. The full PDF report is attached to thi
 |---|---|
 | Portfolio | {{ $portfolioFile->portfolio?->name ?? $portfolioFile->original_name }} |
 | Risk Score | {{ number_format($riskScore->score, 0) }}/100 |
-| Risk Level | {{ $riskScore->level() }} |
+| Equity exposure | {{ isset($riskScore->meta['equity_ratio_pct']) ? number_format((float) $riskScore->meta['equity_ratio_pct'], 1).'%' : '—' }} |
 | Largest holding | {{ $largest ? number_format($largest['share'], 1).'% — '.$largest['name'] : '—' }} |
 | Gain / loss vs cost | {{ $gainLoss['pct'] !== null ? \App\Services\ReportHeadline::signed($gainLoss['pct']).'%'.($gainLoss['counted'] < $gainLoss['total'] ? ' (on '.$gainLoss['counted'].' of '.$gainLoss['total'].' holdings)' : '') : '— (cost not available)' }} |
 
-@if(!empty($riskScore->meta['next_action']))
-**Observations:** {{ $riskScore->meta['next_action'] }}
+{{ \App\Services\ReportBreakdown::RISKOMETER_NOTE }}
+
+@if($observations)
+**Observations:** {{ implode(' ', $observations) }}
 @endif
 
 @component('mail::button', ['url' => config('app.url').'/dashboard'])

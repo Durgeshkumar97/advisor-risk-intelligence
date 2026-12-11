@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Models\PortfolioAsset;
 use App\Models\PortfolioFile;
 use App\Models\RiskScore;
+use App\Services\ReportBreakdown;
 use App\Services\ReportHeadline;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -38,9 +39,12 @@ class RiskReportMail extends Mailable implements ShouldQueue
             ? PortfolioAsset::where('portfolio_id', $this->portfolioFile->portfolio_id)->get()
             : collect();
 
+        $largest = ReportHeadline::largestHolding($assets);
+
         return new Content(markdown: 'emails.risk-report', with: [
-            'largest' => ReportHeadline::largestHolding($assets),
+            'largest' => $largest,
             'gainLoss' => ReportHeadline::gainLoss($assets),
+            'observations' => ReportBreakdown::observations($this->riskScore->meta ?? [], $largest, $assets->count()),
         ]);
     }
 

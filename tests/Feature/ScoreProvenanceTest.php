@@ -78,15 +78,21 @@ class ScoreProvenanceTest extends TestCase
 
     // ─── 1. stocks ───────────────────────────────────────────────────────
 
-    public function test_a_stock_scored_from_a_classification_says_data_and_one_that_fell_back_says_by_type(): void
+    /*
+     * Dec 2026 (report trust fixes): the stock labels were "data" and "by type".
+     * A classified stock now states the volatility band it was scored from, and
+     * one that fell back prints "Not individually scored (stock default 65)" in
+     * place of a bare 65 (ReportBreakdown::holdingBasis; ReportTrustTest). The
+     * labels are longer than a word pair, so the one-line nowrap rule is gone.
+     */
+    public function test_a_classified_stock_states_its_volatility_band_and_one_that_fell_back_says_it_was_not_individually_scored(): void
     {
-        $html = $this->html([$this->liveStock(), $this->fallbackStock()]);
+        $live = $this->liveStock();
+        $live->meta = ['stock_risk' => ['source' => AssetRiskScorer::SOURCE_LIVE, 'risk_level' => 'Low', 'volatility' => 18.4, 'confidence' => 0.9]];
+        $html = $this->html([$live, $this->fallbackStock()]);
 
-        $this->assertSame('50 data', $this->scoreCell($html, 'Example Industries'));
-
-        // One short word pair on one line, so the label never makes a row taller.
-        $this->assertSame(2, substr_count($html, 'white-space:nowrap;">'));
-        $this->assertSame('65 by type', $this->scoreCell($html, 'Example Motors'));
+        $this->assertSame('50 Volatility 18.4% a year (under 25%)', $this->scoreCell($html, 'Example Industries'));
+        $this->assertSame('Not individually scored (stock default 65)', $this->scoreCell($html, 'Example Motors'));
     }
 
     // ─── 2. funds ────────────────────────────────────────────────────────

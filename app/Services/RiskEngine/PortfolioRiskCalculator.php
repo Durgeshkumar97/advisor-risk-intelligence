@@ -36,15 +36,19 @@ class PortfolioRiskCalculator
     |--------------------------------------------------------------------------
     | FACTOR WEIGHTS
     |--------------------------------------------------------------------------
+    |
+    | Public so the report's score breakdown prints the weights the score was
+    | built with (ReportBreakdown::factors), not a copy of them.
+    |
     */
 
-    private const W_COMPOSITION = 0.30;
+    public const W_COMPOSITION = 0.30;
 
-    private const W_CONCENTRATION = 0.25;
+    public const W_CONCENTRATION = 0.25;
 
-    private const W_EQUITY_RATIO = 0.25;
+    public const W_EQUITY_RATIO = 0.25;
 
-    private const W_DRAWDOWN = 0.20;
+    public const W_DRAWDOWN = 0.20;
 
     /*
     |--------------------------------------------------------------------------
