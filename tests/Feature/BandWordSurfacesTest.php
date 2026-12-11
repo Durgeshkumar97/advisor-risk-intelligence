@@ -260,4 +260,23 @@ class BandWordSurfacesTest extends TestCase
         $this->assertNoBandWords($row, 'admin portfolio row');
         $this->assertStringContainsString('36', self::text($row));
     }
+
+    public function test_the_admin_user_page_renders_a_users_latest_risk_score_as_a_number(): void
+    {
+        // The card read $riskScore->level, but level() is a method: Eloquent
+        // treated it as a relationship and threw, so the page 500'd for any
+        // user with a score.
+        $advisor = User::factory()->create();
+        $portfolio = Portfolio::create(['user_id' => $advisor->id, 'name' => 'Client A']);
+        RiskScore::create([
+            'user_id' => $advisor->id, 'portfolio_id' => $portfolio->id, 'score' => 45.2, 'volatility' => 0, 'drawdown' => 0,
+            'generated_at' => now(), 'meta' => ['risk_level' => 'MEDIUM'],
+        ]);
+
+        $html = $this->actingAs(adminUserFixture())->get("/admin/users/{$advisor->id}")->assertOk()->getContent();
+        $card = self::between($html, 'Latest Risk Score', 'Support Actions');
+
+        $this->assertNoBandWords($card, 'admin risk score card');
+        $this->assertStringContainsString('45 / 100', self::text($card));
+    }
 }

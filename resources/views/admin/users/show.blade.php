@@ -181,12 +181,8 @@
                 <div class="card-title">Latest Risk Score</div>
                 @if($riskScore)
                     <div style="text-align:center;padding:.5rem 0;">
-                        <div style="font-size:3rem;font-weight:900;line-height:1;">{{ number_format($riskScore->score, 0) }}</div>
-                        <div style="margin-top:8px;">
-                            <span class="badge badge-{{ strtolower($riskScore->level ?? 'none') }}">
-                                {{ $riskScore->level ?? 'N/A' }} RISK
-                            </span>
-                        </div>
+                        {{-- The number only, no level badge: Low / Medium / High reads as the SEBI riskometer. --}}
+                        <div style="font-size:3rem;font-weight:900;line-height:1;">{{ number_format($riskScore->score, 0) }}<span style="font-size:1rem;font-weight:600;color:var(--muted);"> / 100</span></div>
                         <div style="font-size:12px;color:var(--muted);margin-top:8px;">
                             {{ $riskScore->created_at->format('d M Y, h:i A') }}
                         </div>
