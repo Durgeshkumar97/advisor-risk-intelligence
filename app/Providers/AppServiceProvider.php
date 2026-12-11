@@ -85,6 +85,22 @@ class AppServiceProvider extends ServiceProvider
 
         /*
         |--------------------------------------------------------------------------
+        | ACCOUNT REGISTRATION
+        |--------------------------------------------------------------------------
+        |
+        | 5 sign-up attempts a minute per IP. Named for the same reason as
+        | password-reset: an unnamed throttle:5,1 would share its counter with
+        | every other unnamed throttle, so forgot-password requests could
+        | refuse a sign-up.
+        |
+        */
+
+        RateLimiter::for('register', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip());
+        });
+
+        /*
+        |--------------------------------------------------------------------------
         | FREE-TRIAL LENGTH ON THE PRICING CARDS
         |--------------------------------------------------------------------------
         |
