@@ -38,6 +38,8 @@ class RegisteredUserController extends Controller
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'cf-turnstile-response' => ['required'],
+        ], [
+            TurnstileVerifier::FIELD.'.required' => TurnstileVerifier::MISSING_TOKEN_MESSAGE,
         ]);
 
         $turnstile->verify($request);

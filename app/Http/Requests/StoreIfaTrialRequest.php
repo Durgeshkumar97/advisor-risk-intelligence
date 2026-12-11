@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\TurnstileVerifier;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreIfaTrialRequest extends FormRequest
@@ -46,6 +47,7 @@ class StoreIfaTrialRequest extends FormRequest
     {
         return [
             'whatsapp.regex' => 'Enter a valid phone number.',
+            TurnstileVerifier::FIELD.'.required' => TurnstileVerifier::MISSING_TOKEN_MESSAGE,
         ];
     }
 

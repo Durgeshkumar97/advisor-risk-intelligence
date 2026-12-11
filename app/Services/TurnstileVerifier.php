@@ -26,6 +26,13 @@ class TurnstileVerifier
 {
     public const FIELD = 'cf-turnstile-response';
 
+    /**
+     * Shown when a form arrives without a token (the widget had not finished,
+     * or the visitor submitted before solving it). Without it the visitor
+     * reads Laravel's "The cf-turnstile-response field is required."
+     */
+    public const MISSING_TOKEN_MESSAGE = 'Please complete the security check, then submit again.';
+
     private const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
     /**
