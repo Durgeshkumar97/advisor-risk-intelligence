@@ -20,6 +20,14 @@ require_once __DIR__.'/../Support/SharedFixtures.php';
  * pipeline (/admin/intakes) and the dashboard's lead figures went with it.
  *
  * The Lead model and the leads table stay; nothing here drops data.
+ *
+ * What a removed URL answers: Route::fallback (routes/web.php) registers
+ * {fallbackPlaceholder} for GET and HEAD only. So a GET to a removed URL gets
+ * the fallback's 404, and a POST matches the fallback's path but not its
+ * method and gets 405 with "Allow: GET, HEAD". Production and the test
+ * environment behave the same (measured 2026-12-11; routes not cached in
+ * either), so a 405 is accepted only with that Allow header, which shows the
+ * fallback produced it.
  */
 class LeadSurfacesRemovedTest extends TestCase
 {
@@ -31,16 +39,24 @@ class LeadSurfacesRemovedTest extends TestCase
         'email' => 'invented.advisor@example.test',
     ];
 
-    public function test_the_versioned_trial_start_api_is_gone(): void
+    private const TRIAL_START_URLS = ['/api/v1/trial-start', '/api/trial-start'];
+
+    public function test_a_post_to_either_trial_start_url_is_rejected_and_writes_nothing(): void
     {
-        $this->assertNoRoute($this->postJson('/api/v1/trial-start', self::VALID_LEAD));
+        foreach (self::TRIAL_START_URLS as $url) {
+            $this->assertNoRoute($this->postJson($url, self::VALID_LEAD), "POST {$url}");
+        }
+
         $this->assertDatabaseCount('leads', 0);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('client_intakes', 0);
     }
 
-    public function test_the_legacy_trial_start_alias_is_gone(): void
+    public function test_a_get_to_either_trial_start_url_is_a_404(): void
     {
-        $this->assertNoRoute($this->postJson('/api/trial-start', self::VALID_LEAD));
-        $this->assertDatabaseCount('leads', 0);
+        foreach (self::TRIAL_START_URLS as $url) {
+            $this->get($url)->assertNotFound();
+        }
     }
 
     public function test_the_admin_lead_pipeline_is_gone(): void
@@ -85,9 +101,18 @@ class LeadSurfacesRemovedTest extends TestCase
         }
     }
 
-    /** No route answers: 404, or 405 where the GET-only fallback route matches the path. */
-    private function assertNoRoute(TestResponse $response): void
+    /**
+     * No route answers: 404, or 405 from the GET/HEAD-only fallback route
+     * (which the Allow header identifies).
+     */
+    private function assertNoRoute(TestResponse $response, string $request = 'request'): void
     {
-        $this->assertContains($response->getStatusCode(), [404, 405], 'route still answers with '.$response->getStatusCode());
+        $status = $response->getStatusCode();
+
+        $this->assertContains($status, [404, 405], "{$request}: a route still answers, with {$status}");
+
+        if ($status === 405) {
+            $this->assertSame('GET, HEAD', $response->headers->get('Allow'), "{$request}: 405 not from the fallback route");
+        }
     }
 }
