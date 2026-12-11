@@ -7,7 +7,6 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 |--------------------------------------------------------------------------
 */
 
-use App\Http\Controllers\Admin\AdminIntakeController;
 use App\Http\Controllers\Admin\AdminPaymentController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\CheckoutController;
@@ -395,21 +394,6 @@ Route::middleware(['admin'])
 
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])
             ->name('dashboard');
-
-        /*
-        |----------------------------------------------------------------------
-        | INTAKES / LEADS
-        |----------------------------------------------------------------------
-        */
-
-        Route::get('/intakes', [AdminIntakeController::class, 'index'])
-            ->name('intakes.index');
-
-        Route::get('/intakes/{id}', [AdminIntakeController::class, 'show'])
-            ->name('intakes.show');
-
-        Route::post('/intakes/{id}/status', [AdminIntakeController::class, 'updateStatus'])
-            ->name('intakes.status');
 
         /*
         |----------------------------------------------------------------------

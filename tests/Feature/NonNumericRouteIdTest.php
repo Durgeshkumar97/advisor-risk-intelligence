@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Lead;
 use App\Models\Portfolio;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,8 +44,6 @@ $advisorRoutes = [
 $adminRoutes = [
     ['get', '/admin/users/%s'],
     ['post', '/admin/users/%s/login-link'],
-    ['get', '/admin/intakes/%s'],
-    ['post', '/admin/intakes/%s/status'],
 ];
 
 /*
@@ -101,10 +98,8 @@ describe('the id constraint does not get in the way of a real id', function () {
 
     it('still serves an admin route for an integer id', function () {
         $admin = User::factory()->create(['is_admin' => 1]);
-        $lead = Lead::create(['name' => 'Control Lead', 'phone' => '9000000000', 'status' => 'new']);
 
         $this->actingAs($admin)->get("/admin/users/{$admin->id}")->assertOk();
-        $this->actingAs($admin)->get("/admin/intakes/{$lead->id}")->assertOk();
     });
 
     it('still 404s — by lookup, not by pattern — for an integer id that does not exist', function () {

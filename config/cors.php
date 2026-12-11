@@ -7,11 +7,11 @@ return [
     | Cross-Origin Resource Sharing (CORS) Configuration
     |--------------------------------------------------------------------------
     |
-    | The only CORS-relevant route is POST /api/v1/trial-start (and its
-    | legacy alias), a public unauthenticated endpoint. Restricting origins
-    | still matters: the framework default of '*' also covers
-    | sanctum/csrf-cookie, and a wildcard lets any site script requests
-    | against these paths from a visitor's browser.
+    | The app registers no API routes (the trial-start API was removed), so
+    | nothing currently matches these paths. Restricting origins still
+    | matters: the framework default of '*' also covers sanctum/csrf-cookie,
+    | and a wildcard would let any site script requests against any API path
+    | added later from a visitor's browser.
     |
     */
 

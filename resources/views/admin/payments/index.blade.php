@@ -54,7 +54,6 @@
         <div class="actions">
             <a href="{{ route('admin.dashboard') }}" class="btn">← Dashboard</a>
             <a href="{{ route('admin.users.index') }}" class="btn">Users</a>
-            <a href="{{ route('admin.intakes.index') }}" class="btn">Leads</a>
         </div>
     </div>
 

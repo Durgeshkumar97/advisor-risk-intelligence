@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Lead;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\PortfolioFile;
@@ -42,7 +41,6 @@ class AdminDashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $totalLeads = Lead::count();
         $activeTrials = Subscription::where('status', 'trial')->count();
         $paidUsers = Subscription::where('status', 'active')->count();
         $expiredUsers = Subscription::where('status', 'expired')->count();
@@ -59,17 +57,6 @@ class AdminDashboardController extends Controller
 
         $arr = $mrr * 12;
         $totalRevenue = (float) Payment::where('status', Payment::STATUS_PAID)->sum('amount');
-
-        /*
-        |--------------------------------------------------------------------------
-        | PIPELINE + CONVERSION
-        |--------------------------------------------------------------------------
-        */
-
-        $pipelineMRR = $totalLeads * $starterPrice;
-        $conversion = $totalLeads > 0
-            ? round(($paidUsers / $totalLeads) * 100)
-            : 0;
 
         /*
         |--------------------------------------------------------------------------
@@ -112,10 +99,6 @@ class AdminDashboardController extends Controller
         | RECENT DATA
         |--------------------------------------------------------------------------
         */
-
-        $recentLeads = Lead::latest()
-            ->take(20)
-            ->get();
 
         $recentPayments = Payment::with(['plan', 'user'])
             ->where('status', Payment::STATUS_PAID)
@@ -165,12 +148,12 @@ class AdminDashboardController extends Controller
         return view('admin.dashboard', compact(
             'starterPrice', 'proPrice', 'teamPrice',
             'totalUsers', 'adminCount', 'newUsersWeek',
-            'totalLeads', 'activeTrials', 'paidUsers', 'expiredUsers',
-            'mrr', 'arr', 'totalRevenue', 'pipelineMRR', 'conversion',
+            'activeTrials', 'paidUsers', 'expiredUsers',
+            'mrr', 'arr', 'totalRevenue',
             'expiringSoon', 'renewalValue',
             'cac', 'ltv', 'ltvCac', 'runwayMonths',
             'totalPortfolioFiles', 'processingFiles', 'failedFiles',
-            'recentLeads', 'recentPayments', 'recentSignups', 'planBreakdown',
+            'recentPayments', 'recentSignups', 'planBreakdown',
             'threatScore', 'riskLevel', 'riskColor',
             'topAttacker', 'aiRecommendation',
             'threatAttemptsToday', 'unknownIpAlerts',

@@ -5,8 +5,6 @@
 @php
     $mrr        = $mrr ?? 0;
     $arr        = $arr ?? 0;
-    $conversion = $conversion ?? 0;
-    $plans      = $plans ?? collect();
 @endphp
 
 <div class="dashboard-shell">
@@ -38,10 +36,6 @@
                     Payments
                 </a>
 
-                <a href="{{ route('admin.intakes.index') }}" class="btn btn-outline">
-                    Intakes
-                </a>
-
                 <a href="/" class="btn btn-outline">
                     View Site
                 </a>
@@ -70,18 +64,6 @@
                 <small>ARR</small>
                 <h2>&#8377;{{ number_format($arr) }}</h2>
                 <span>Annual recurring revenue</span>
-            </div>
-
-            <div class="card metric">
-                <small>Pipeline MRR</small>
-                <h2 class="green">&#8377;{{ number_format($pipelineMRR ?? 0) }}</h2>
-                <span>Potential from leads</span>
-            </div>
-
-            <div class="card metric">
-                <small>Conversion</small>
-                <h2 class="yellow">{{ $conversion }}%</h2>
-                <span>Lead &rarr; paid</span>
             </div>
 
             <div class="card metric">
@@ -124,189 +106,14 @@
                     <a href="{{ route('admin.users.index') }}" class="status-link">View all</a>
                 </div>
 
-                <div class="status-divider"></div>
-
-                <div class="status-item">
-                    <small>Total Leads</small>
-                    <h2>{{ $totalLeads }}</h2>
-                    <a href="{{ route('admin.intakes.index') }}" class="status-link">View all</a>
-                </div>
-
             </div>
         </div>
-
-        {{-- FILTERS + MAIN GRID — Alpine.js reactive wrapper --}}
-        <div x-data="{ plan: '', status: '', search: '' }">
-
-            {{-- FILTERS --}}
-            <div class="card mt-18">
-
-                <div class="grid filters-grid">
-
-                    <select x-model="plan" class="field">
-                        <option value="">All Plans</option>
-                        <option value="starter">Starter</option>
-                        <option value="pro">Pro</option>
-                        <option value="team">Team</option>
-                    </select>
-
-                    <select x-model="status" class="field">
-                        <option value="">All Status</option>
-                        <option value="new">New</option>
-                        <option value="trial">Trial</option>
-                        <option value="converted">Converted</option>
-                        <option value="churned">Churned</option>
-                    </select>
-
-                    <select class="field">
-                        <option>Today</option>
-                        <option>1 Week</option>
-                        <option>2 Weeks</option>
-                        <option>1 Month</option>
-                        <option>Quarterly</option>
-                        <option>Half-Yearly</option>
-                        <option>Yearly</option>
-                    </select>
-
-                    <input
-                        x-model="search"
-                        class="field"
-                        placeholder="Search name / phone / email">
-
-                </div>
-
-            </div>
 
             {{-- MAIN GRID --}}
             <div class="main-grid">
 
                 {{-- LEFT SIDE --}}
                 <div class="stack">
-
-                    {{-- REVENUE PIPELINE --}}
-                    <div class="card">
-
-                        <div class="head">
-                            <h3>Revenue Pipeline</h3>
-                            <span>{{ $recentLeads?->count() ?? 0 }} leads</span>
-                        </div>
-
-                        <div class="table-wrap">
-                            <table class="table">
-
-                                <thead>
-                                    <tr>
-                                        <th>Lead</th>
-                                        <th>Plan</th>
-                                        <th>Stage</th>
-                                        <th>Value</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-                                @forelse($recentLeads ?? [] as $lead)
-
-                                @php
-                                    $leadStatus  = $lead->status ?? 'new';
-                                    $statusPill  = match($leadStatus) {
-                                        'converted', 'paid' => 'green-pill',
-                                        'trial'             => 'blue-pill',
-                                        default             => 'yellow-pill',
-                                    };
-                                    $leadValue   = $plans->get($lead->selected_plan, 999);
-                                    $searchStr   = strtolower(($lead->name ?? '') . ' ' . ($lead->phone ?? '') . ' ' . ($lead->email ?? ''));
-                                @endphp
-
-                                <tr
-                                    data-plan="{{ $lead->selected_plan }}"
-                                    data-status="{{ $leadStatus }}"
-                                    data-search="{{ $searchStr }}"
-                                    x-show="
-                                        (plan === '' || plan === $el.dataset.plan) &&
-                                        (status === '' || status === $el.dataset.status) &&
-                                        (search === '' || $el.dataset.search.includes(search.toLowerCase()))
-                                    "
-                                >
-                                    <td>
-                                        <strong>{{ $lead->name }}</strong><br>
-                                        <small>{{ $lead->phone }}</small>
-                                    </td>
-
-                                    <td>{{ ucfirst($lead->selected_plan) }}</td>
-
-                                    <td>
-                                        <span class="pill {{ $statusPill }}">
-                                            {{ ucfirst($leadStatus) }}
-                                        </span>
-                                    </td>
-
-                                    <td>&#8377;{{ number_format($leadValue) }}</td>
-
-                                    <td>
-                                        <a href="{{ route('admin.intakes.index') }}" class="green-text">
-                                            Follow-up
-                                        </a>
-                                    </td>
-                                </tr>
-
-                                @empty
-                                <tr>
-                                    <td colspan="5" class="muted center">No leads found.</td>
-                                </tr>
-                                @endforelse
-                                </tbody>
-
-                            </table>
-                        </div>
-
-                    </div>
-
-                    {{-- UPGRADE OPPORTUNITIES --}}
-                    <div class="card">
-
-                        <div class="head">
-                            <h3>Upgrade Opportunities</h3>
-                            <span>High intent leads</span>
-                        </div>
-
-                        @forelse($recentLeads ?? [] as $lead)
-
-                        @php
-                            $uStatus    = $lead->status ?? 'new';
-                            $uSearchStr = strtolower(($lead->name ?? '') . ' ' . ($lead->phone ?? '') . ' ' . ($lead->email ?? ''));
-                        @endphp
-
-                        <div
-                            class="list-row"
-                            data-plan="{{ $lead->selected_plan }}"
-                            data-status="{{ $uStatus }}"
-                            data-search="{{ $uSearchStr }}"
-                            x-show="
-                                (plan === '' || plan === $el.dataset.plan) &&
-                                (status === '' || status === $el.dataset.status) &&
-                                (search === '' || $el.dataset.search.includes(search.toLowerCase()))
-                            "
-                        >
-                            <div>
-                                <div class="strong">{{ $lead->name }}</div>
-                                <div class="mini-muted">{{ $lead->phone }}</div>
-                            </div>
-
-                            <div class="text-right">
-                                <div>{{ ucfirst($lead->selected_plan) }}</div>
-                                <div class="green-text small">
-                                    Likely Upgrade
-                                </div>
-                            </div>
-
-                        </div>
-
-                        @empty
-                        <div class="muted">No upgrade opportunities.</div>
-                        @endforelse
-
-                    </div>
 
                     {{-- WEEKLY FUNNEL --}}
                     <div class="card">
@@ -318,7 +125,6 @@
 
                         <div class="grid funnel-grid center">
                             <div><small>Visitors</small><h2>112</h2></div>
-                            <div><small>Leads</small><h2>{{ $totalLeads }}</h2></div>
                             <div><small>Trials</small><h2>{{ $activeTrials }}</h2></div>
                             <div><small>Paid</small><h2>{{ $paidUsers }}</h2></div>
                         </div>
@@ -474,8 +280,6 @@
                 </div>
 
             </div>{{-- end main-grid --}}
-
-        </div>{{-- end Alpine wrapper --}}
 
     </div>{{-- end container-xl --}}
 
