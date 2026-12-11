@@ -97,7 +97,7 @@ app/
                     PortfolioFile, PortfolioAsset, RiskScore, ClientIntake, Lead
   Services/
     RiskEngine/     PortfolioParser, AssetRiskScorer, PortfolioRiskCalculator
-    BillingService, RazorpayService, SubscriptionService,
+    RazorpayService, SubscriptionService,
     PortfolioUploadService, UserAccountRecoveryService
 ```
 
