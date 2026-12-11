@@ -55,6 +55,7 @@
         <!-- RIGHT SIDE CARD -->
         <div class="hero-card-wrap" style="display:flex; justify-content:center; width:100%;">
 
+            <!-- sample:hero -->
             <div class="card card-hover"
                 style="
                     max-width:420px;
@@ -96,13 +97,17 @@
                 <!-- BODY -->
                 <div style="padding:1.25rem;">
 
+                    {{-- The illustrative report is the engine's own output for an
+                         invented portfolio (App\Services\SampleReport): the same
+                         number, equity exposure and flag sentences a real PDF prints.
+                         No Low / Medium / High: those read as the SEBI riskometer. --}}
                     <!-- SCORE -->
                     <div style="
                         display:flex;
                         align-items:baseline;
-                        gap:.75rem;
+                        gap:.75rem 1.25rem;
                         padding-bottom:1rem;
-                        margin-bottom:1rem;
+                        margin-bottom:.5rem;
                         border-bottom:1px solid var(--paper-3);
                         flex-wrap:wrap;
                     ">
@@ -112,19 +117,22 @@
                             color:var(--amber);
                             line-height:1;
                         ">
-                            58<span style="font-size:.5em;color:var(--ink-3);">/100</span>
+                            {{ number_format($sample['score'], 0) }}<span style="font-size:.5em;color:var(--ink-3);">/100</span>
                         </span>
 
                         <div>
                             <div style="
                                 font-size:.7rem;
                                 letter-spacing:.07em;
-                                color:var(--amber);
+                                color:var(--ink-3);
                                 text-transform:uppercase;
-                            ">
-                                Medium
-                            </div>
+                            ">Equity exposure</div>
+                            <div style="font-size:1rem;font-weight:600;color:var(--ink);">{{ number_format($sample['equity_pct'], 1) }}%</div>
                         </div>
+                    </div>
+
+                    <div style="font-size:.68rem;color:var(--ink-3);margin-bottom:1rem;line-height:1.5;">
+                        {{ \App\Services\ReportBreakdown::RISKOMETER_NOTE }}
                     </div>
 
                     <!-- FLAGS -->
@@ -134,58 +142,14 @@
                         gap:.6rem;
                         margin-bottom:1rem;
                     ">
-
-                        <div style="
-                            display:flex;
-                            justify-content:space-between;
-                            align-items:flex-start;
-                            gap:.6rem;
-                            font-size:.82rem;
-                        ">
-                            <span style="
-                                color:var(--ink-2);
-                                flex:1;
-                                min-width:0;
-                            ">
-                                Equity makes up more than 90% of the portfolio
-                            </span>
-                        </div>
-
-                        <div style="
-                            display:flex;
-                            justify-content:space-between;
-                            align-items:flex-start;
-                            gap:.6rem;
-                            font-size:.82rem;
-                        ">
-                            <span style="
-                                color:var(--ink-2);
-                                flex:1;
-                                min-width:0;
-                            ">
-                                The largest holding is 42% of portfolio value, across 6 holdings (holding concentration index above 30 of 100)
-                            </span>
-                        </div>
-
-                        <div style="
-                            display:flex;
-                            justify-content:space-between;
-                            align-items:flex-start;
-                            gap:.6rem;
-                            font-size:.82rem;
-                        ">
-                            <span style="
-                                color:var(--ink-2);
-                                flex:1;
-                                min-width:0;
-                            ">
-                                Holdings with a known cost are more than 7% below what was paid
-                            </span>
-                        </div>
+                        @foreach($sample['flag_lines'] as $line)
+                        <div style="font-size:.82rem;color:var(--ink-2);min-width:0;">{{ $line }}</div>
+                        @endforeach
                     </div>
 
                 </div>
             </div>
+            <!-- /sample:hero -->
         </div>
     </div>
 </section>
@@ -401,22 +365,46 @@
             <!-- BODY -->
             <div style="padding:1.75rem 2rem;">
 
+                {{-- Page one of a real report, from SampleReport: the number,
+                     equity exposure and largest holding, the riskometer note,
+                     the observations and the flags. --}}
                 <!-- SCORE -->
-                <div style="background:var(--amber-lt);border:1px solid rgba(176,94,0,.2);border-radius:var(--radius-md);padding:1.1rem 1.4rem;margin-bottom:1.5rem;display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.5rem;">
+                <div style="background:var(--amber-lt);border:1px solid rgba(176,94,0,.2);border-radius:var(--radius-md);padding:1.1rem 1.4rem;margin-bottom:.6rem;display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem 2rem;">
 
-                    <div style="font-family:var(--serif);font-size:3rem;color:var(--amber);line-height:1;flex-shrink:0;">
-                        58<span style="font-size:.4em;color:var(--ink-3);">/100</span>
-                    </div>
-
-                    <div style="flex:1 1 12rem;min-width:0;">
-                        <div style="font-family:var(--mono);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);margin-bottom:.3rem;">
-                            Risk level: Medium
-                        </div>
-
-                        <div style="font-size:.82rem;color:var(--ink-2);">
-                            Score from asset mix, concentration, equity share and loss against cost.
+                    <div>
+                        <div style="font-family:var(--mono);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:.3rem;">Risk score</div>
+                        <div style="font-family:var(--serif);font-size:3rem;color:var(--amber);line-height:1;">
+                            {{ number_format($sample['score'], 0) }}<span style="font-size:.4em;color:var(--ink-3);">/100</span>
                         </div>
                     </div>
+
+                    <div>
+                        <div style="font-family:var(--mono);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:.3rem;">Equity exposure</div>
+                        <div style="font-size:1.6rem;font-weight:600;color:var(--ink);line-height:1;">{{ number_format($sample['equity_pct'], 1) }}%</div>
+                    </div>
+
+                    @if($sample['largest'])
+                    <div style="min-width:0;">
+                        <div style="font-family:var(--mono);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:.3rem;">Largest holding</div>
+                        <div style="font-size:1.6rem;font-weight:600;color:var(--ink);line-height:1;">{{ number_format($sample['largest']['share'], 1) }}%</div>
+                    </div>
+                    @endif
+                </div>
+
+                <div style="font-size:.75rem;color:var(--ink-3);margin-bottom:1.5rem;">
+                    {{ \App\Services\ReportBreakdown::RISKOMETER_NOTE }}
+                    Score from asset mix, concentration, equity share and loss against cost.
+                </div>
+
+                <!-- OBSERVATIONS -->
+                <div style="margin-bottom:1.5rem;">
+                    <div class="eyebrow"
+                        style="margin-bottom:.8rem;padding-bottom:.5rem;border-bottom:1px solid var(--paper-3);">
+                        Observations
+                    </div>
+                    @foreach($sample['observations'] as $line)
+                    <div style="font-size:.875rem;color:var(--ink-2);padding:.3rem 0;">{{ $line }}</div>
+                    @endforeach
                 </div>
 
                 <!-- FLAGS -->
@@ -427,18 +415,11 @@
                         Risk flags
                     </div>
 
-                    <!-- ROW -->
-                    <div style="padding:.8rem 0;border-bottom:1px solid var(--paper-2);">
-                        <div style="font-size:.875rem;font-weight:500;">Equity makes up more than 90% of the portfolio</div>
+                    @foreach($sample['flag_lines'] as $line)
+                    <div style="padding:.8rem 0;{{ $loop->last ? '' : 'border-bottom:1px solid var(--paper-2);' }}">
+                        <div style="font-size:.875rem;font-weight:500;">{{ $line }}</div>
                     </div>
-
-                    <div style="padding:.8rem 0;border-bottom:1px solid var(--paper-2);">
-                        <div style="font-size:.875rem;font-weight:500;">The largest holding is 42% of portfolio value, across 6 holdings (holding concentration index above 30 of 100)</div>
-                    </div>
-
-                    <div style="padding:.8rem 0;">
-                        <div style="font-size:.875rem;font-weight:500;">Holdings with a known cost are more than 7% below what was paid</div>
-                    </div>
+                    @endforeach
 
                 </div>
 

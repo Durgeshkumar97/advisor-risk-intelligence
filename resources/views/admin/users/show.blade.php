@@ -226,7 +226,7 @@
                         <thead>
                             <tr>
                                 <th>Name</th>
-                                <th>Risk</th>
+                                {{-- No "Risk" level column: Low / Medium / High reads as the SEBI riskometer. --}}
                                 <th>Score</th>
                                 <th>Files</th>
                                 <th>Assets</th>
@@ -237,13 +237,6 @@
                             @foreach($portfolios as $p)
                             <tr>
                                 <td style="font-weight:700;">{{ $p->name }}</td>
-                                <td>
-                                    @if($p->risk_level)
-                                        <span class="badge badge-{{ strtolower($p->risk_level) }}">{{ $p->risk_level }}</span>
-                                    @else
-                                        <span style="color:var(--muted);">—</span>
-                                    @endif
-                                </td>
                                 <td>{{ $p->risk_score ? number_format($p->risk_score, 1) : '—' }}</td>
                                 <td style="color:var(--soft);">{{ $p->files_count }}</td>
                                 <td style="color:var(--soft);">{{ $p->assets_count }}</td>

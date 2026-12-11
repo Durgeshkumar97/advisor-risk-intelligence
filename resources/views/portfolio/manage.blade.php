@@ -58,21 +58,11 @@
     @forelse($portfolios as $portfolio)
         <div style="background:var(--paper-2);border:1px solid var(--paper-3);border-radius:16px;padding:1.25rem 1.5rem;margin-bottom:1rem;display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;">
 
-            {{-- RISK BADGE --}}
-            @php
-                $badgeColor = match($portfolio->risk_level) {
-                    'HIGH'   => 'rgba(239,68,68,.15)',
-                    'MEDIUM' => 'rgba(234,179,8,.15)',
-                    default  => 'rgba(34,197,94,.15)',
-                };
-                $textColor = match($portfolio->risk_level) {
-                    'HIGH'   => '#fca5a5',
-                    'MEDIUM' => '#fde68a',
-                    default  => '#86efac',
-                };
-            @endphp
-            <div style="width:44px;height:44px;border-radius:10px;background:{{ $badgeColor }};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                <span style="font-size:1.25rem;">{{ $portfolio->risk_level === 'HIGH' ? '🔴' : ($portfolio->risk_level === 'MEDIUM' ? '🟡' : '🟢') }}</span>
+            {{-- SCORE BADGE — the number in one neutral colour. No Low / Medium /
+                 High label, level colour or emoji: they read as the SEBI riskometer. --}}
+            @php $hasScore = $portfolio->risk_score > 0; @endphp
+            <div style="width:44px;height:44px;border-radius:10px;background:var(--paper-3);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <span style="font-size:1rem;font-weight:800;color:var(--ink);">{{ $hasScore ? number_format($portfolio->risk_score, 0) : '—' }}</span>
             </div>
 
             {{-- NAME + META --}}
@@ -83,9 +73,10 @@
                     &nbsp;·&nbsp;
                     {{ $portfolio->files_count }} {{ Str::plural('file', $portfolio->files_count) }} uploaded
                     &nbsp;·&nbsp;
-                    Risk: <span style="color:{{ $textColor }};font-weight:700;">{{ $portfolio->risk_level }}</span>
-                    @if($portfolio->risk_score > 0)
-                        ({{ number_format($portfolio->risk_score, 0) }})
+                    @if($hasScore)
+                        Risk score <span style="font-weight:700;color:var(--ink);">{{ number_format($portfolio->risk_score, 0) }}/100</span>
+                    @else
+                        No score yet
                     @endif
                 </div>
             </div>

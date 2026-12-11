@@ -4,9 +4,12 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Models\Portfolio;
+use App\Models\PortfolioAsset;
 use App\Models\PortfolioFile;
 use App\Models\RiskScore;
 use App\Models\Subscription;
+use App\Services\ReportBreakdown;
+use App\Services\ReportHeadline;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -57,24 +60,32 @@ class DashboardController extends Controller
         $riskScore = $risk ? (float) $risk->score : null;
         $riskGeneratedAt = $risk?->generatedTimestamp();
 
-        $riskLevel = $riskScore === null
-            ? 'NONE'
-            : RiskScore::levelFromScore($riskScore);
-
         // How many equity holdings fell back to AssetRiskScorer's flat
         // category default because the live classifier was unreachable. Not an
         // error — a transparency note, so the advisor knows the score used
         // standard rather than enhanced classification.
         $stockRiskFallbackCount = (int) ($risk?->meta['stock_risk_fallback_count'] ?? 0);
 
-        // Observational only — same rule as the PDF/email surfaces:
-        // PortfolioRiskCalculator::buildNextAction() is the single source of
-        // this text, computed and stored in meta.next_action at scoring time.
-        // Do not re-derive from $riskLevel here; a level-keyed match() cannot
-        // reflect which risk flags actually drove the score, and previously
-        // asserted prescriptive advice unlinked to the evidence (F-15).
-        $nextAction = $risk?->meta['next_action']
-            ?? 'Upload your portfolio to receive your first risk score.';
+        // The client this score belongs to, and the Observations, worked out
+        // the way the PDF does (ReportBreakdown::observations): a stored
+        // flag sentence first, then the facts — equity exposure, largest
+        // holding, number of holdings. A stored band sentence ("…in the
+        // medium band…") is never shown, and no Low / Medium / High label is
+        // passed to the view: those read as the SEBI riskometer.
+        $scoredPortfolio = $risk?->portfolio_id
+            ? Portfolio::where('user_id', $user->id)->find($risk->portfolio_id)
+            : null;
+        $scoredAssets = $scoredPortfolio
+            ? PortfolioAsset::where('portfolio_id', $scoredPortfolio->id)->get()
+            : collect();
+
+        $equityExposure = isset($risk?->meta['equity_ratio_pct']) ? (float) $risk->meta['equity_ratio_pct'] : null;
+        $observations = $risk
+            ? ReportBreakdown::observations($risk->meta ?? [], ReportHeadline::largestHolding($scoredAssets), $scoredAssets->count())
+            : [];
+        if ($observations === []) {
+            $observations = ['Upload your portfolio to receive your first risk score.'];
+        }
 
         $portfolios = Portfolio::where('user_id', $user->id)
             ->latest()
@@ -91,10 +102,11 @@ class DashboardController extends Controller
             'recentFiles' => $recentFiles,
             'daysLeft' => $daysLeft,
             'riskScore' => $riskScore,
-            'riskLevel' => $riskLevel,
+            'equityExposure' => $equityExposure,
+            'scoredPortfolioName' => $scoredPortfolio?->name,
             'riskGeneratedAt' => $riskGeneratedAt,
             'stockRiskFallbackCount' => $stockRiskFallbackCount,
-            'nextAction' => $nextAction,
+            'observations' => $observations,
             'portfolios' => $portfolios,
         ]);
     }

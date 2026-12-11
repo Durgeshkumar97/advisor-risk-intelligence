@@ -59,17 +59,28 @@ function scoreRow(int $userId, float $score, array $meta, string $at): RiskScore
     return $row;
 }
 
+/**
+ * The number in the dashboard's score card, or null when the card shows none.
+ * (Until Dec 2026 these tests read the "HIGH RISK" / "MEDIUM RISK" badge,
+ * which is gone: Low / Medium / High reads as the SEBI riskometer.)
+ */
+function riskCardScore(string $html): ?string
+{
+    return preg_match('/class="dashboard-risk-score">\s*(\d+)\s*</', $html, $m) ? $m[1] : null;
+}
+
 it('hides a row explicitly marked has_holdings = false', function () {
     $user = activeSubscriberUser();
 
     // What risk:generate used to write daily for an account with no holdings.
     scoreRow($user->id, 0.0, ['has_holdings' => false, 'trigger' => 'daily-cron'], '2026-09-20 08:00:00');
 
-    $this->actingAs($user)
+    $response = $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('Upload a portfolio to receive your first risk score.')
-        ->assertDontSee('LOW RISK');
+        ->assertSee('Upload a portfolio to receive your first risk score.');
+
+    expect(riskCardScore($response->getContent()))->toBeNull();
 });
 
 it('still shows a row with no has_holdings key, which is every upload-time score', function () {
@@ -78,11 +89,12 @@ it('still shows a row with no has_holdings key, which is every upload-time score
     // ProcessPortfolioFile never sets has_holdings.
     scoreRow($user->id, 72.0, ['trigger' => 'file_upload'], '2026-09-20 08:00:00');
 
-    $this->actingAs($user)
+    $response = $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('HIGH RISK')
         ->assertDontSee('Upload a portfolio to receive your first risk score.');
+
+    expect(riskCardScore($response->getContent()))->toBe('72');
 });
 
 it('still shows a row marked has_holdings = true', function () {
@@ -90,11 +102,12 @@ it('still shows a row marked has_holdings = true', function () {
 
     scoreRow($user->id, 45.0, ['has_holdings' => true, 'trigger' => 'daily-cron'], '2026-09-20 08:00:00');
 
-    $this->actingAs($user)
+    $response = $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('MEDIUM RISK')
         ->assertDontSee('Upload a portfolio to receive your first risk score.');
+
+    expect(riskCardScore($response->getContent()))->toBe('45');
 });
 
 it('shows the latest real score when a newer no-holdings row sits on top of it', function () {
@@ -105,10 +118,10 @@ it('shows the latest real score when a newer no-holdings row sits on top of it',
 
     // The filter is in the query: the latest ELIGIBLE row wins. Filtering after
     // first() would have picked the newer false row and then shown nothing.
-    $this->actingAs($user)
+    $response = $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('HIGH RISK')
-        ->assertDontSee('LOW RISK')
         ->assertDontSee('Upload a portfolio to receive your first risk score.');
+
+    expect(riskCardScore($response->getContent()))->toBe('72');
 });

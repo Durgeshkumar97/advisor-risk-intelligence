@@ -13,15 +13,16 @@ class DailyRiskSignalMail extends Mailable
 
     public $riskScore;
 
-    public $riskLevel;
+    /** Equity exposure used in the score, 0–100, or null when not stored. */
+    public ?float $equityExposure;
 
     public $nextAction;
 
-    public function __construct($user, $riskScore, $riskLevel, $nextAction)
+    public function __construct($user, $riskScore, ?float $equityExposure, $nextAction)
     {
         $this->user = $user;
         $this->riskScore = $riskScore;
-        $this->riskLevel = $riskLevel;
+        $this->equityExposure = $equityExposure;
         $this->nextAction = $nextAction;
     }
 

@@ -188,7 +188,7 @@ class GenerateRiskScore extends Command
 
         if ($user->email_reports) {
             Mail::to($user->email)
-                ->send(new DailyRiskSignalMail($user, round($score), $riskLevel, $nextAction));
+                ->send(new DailyRiskSignalMail($user, round($score), isset($result['meta']['equity_ratio_pct']) ? (float) $result['meta']['equity_ratio_pct'] : null, $nextAction));
 
             Log::info('risk:generate — signal sent.', [
                 'user_id' => $user->id,

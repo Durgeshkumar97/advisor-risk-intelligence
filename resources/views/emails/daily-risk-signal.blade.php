@@ -27,27 +27,11 @@
 </head>
 
 @php
-    $levelColor = match($riskLevel) {
-        'HIGH'   => '#ef4444',
-        'MEDIUM' => '#f97316',
-        default  => '#22c55e',
-    };
-    $levelBg = match($riskLevel) {
-        'HIGH'   => 'rgba(239,68,68,.12)',
-        'MEDIUM' => 'rgba(249,115,22,.12)',
-        default  => 'rgba(34,197,94,.12)',
-    };
-    $levelEmoji = match($riskLevel) {
-        'HIGH'   => '🔴',
-        'MEDIUM' => '🟡',
-        default  => '🟢',
-    };
+    // No Low / Medium / High label, level colour or level emoji: they read
+    // as the SEBI riskometer, which this score is not. One neutral colour.
     $scoreBar = round(($riskScore / 100) * 100);
-    $barColor = match(true) {
-        $riskScore >= 70 => '#ef4444',
-        $riskScore >= 40 => '#f97316',
-        default          => '#22c55e',
-    };
+    $barColor = '#facc15';
+    $equityText = $equityExposure !== null ? number_format((float) $equityExposure, 1).'%' : '—';
     $dateFormatted = now()->format('l, d F Y');
 @endphp
 
@@ -55,7 +39,7 @@
 
     {{-- PREHEADER TEXT (hidden, shows in inbox preview) --}}
     <span style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
-        {{ $levelEmoji }} Risk Score: {{ $riskScore }} ({{ $riskLevel }})
+        Risk score {{ $riskScore }}/100 · Equity exposure {{ $equityText }}
     </span>
 
     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#020817;min-height:100vh;">
@@ -114,7 +98,7 @@
                                             <tr>
                                                 <td style="vertical-align:middle;">
                                                     <p style="margin:0 0 4px;color:#64748b;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;">
-                                                        Portfolio Risk Score
+                                                        Risk score
                                                     </p>
                                                     <span style="font-size:72px;font-weight:900;color:#ffffff;line-height:1;letter-spacing:-.04em;">
                                                         {{ $riskScore }}
@@ -123,10 +107,8 @@
                                                         /100
                                                     </span>
                                                     <br>
-                                                    <span style="display:inline-block;margin-top:10px;padding:4px 14px;border-radius:999px;
-                                                                 background:{{ $levelBg }};color:{{ $levelColor }};
-                                                                 font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">
-                                                        {{ $levelEmoji }} {{ $riskLevel }} RISK
+                                                    <span style="display:inline-block;margin-top:10px;color:#cbd5e1;font-size:14px;">
+                                                        Equity exposure <strong style="color:#ffffff;">{{ $equityText }}</strong>
                                                     </span>
                                                 </td>
                                             </tr>
@@ -142,11 +124,13 @@
                                                     </div>
                                                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:6px;">
                                                         <tr>
-                                                            <td style="color:#22c55e;font-size:11px;font-weight:700;">0 — LOW</td>
-                                                            <td align="center" style="color:#f97316;font-size:11px;font-weight:700;">MEDIUM</td>
-                                                            <td align="right" style="color:#ef4444;font-size:11px;font-weight:700;">HIGH — 100</td>
+                                                            <td style="color:#64748b;font-size:11px;font-weight:700;">0</td>
+                                                            <td align="right" style="color:#64748b;font-size:11px;font-weight:700;">100</td>
                                                         </tr>
                                                     </table>
+                                                    <p style="margin:12px 0 0;color:#64748b;font-size:12px;line-height:1.5;">
+                                                        {{ \App\Services\ReportBreakdown::RISKOMETER_NOTE }}
+                                                    </p>
                                                 </td>
                                             </tr>
                                         </table>

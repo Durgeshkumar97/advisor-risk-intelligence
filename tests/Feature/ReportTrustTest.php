@@ -16,6 +16,7 @@ use App\Services\RiskEngine\PortfolioRiskCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\RiskometerWords;
 use Tests\TestCase;
 
 /**
@@ -37,7 +38,7 @@ class ReportTrustTest extends TestCase
     use RefreshDatabase;
 
     /** The riskometer's level words, matched as whole words. */
-    private const RISKOMETER_WORDS = '/\b(very high|high|moderately high|moderate|medium|low to moderate|low)\b/i';
+    private const RISKOMETER_WORDS = RiskometerWords::PATTERN;
 
     /** Prescriptive words, as in ReportFlagWordingTest and ScoreProvenanceTest. */
     private const PRESCRIPTIVE = ['should', 'consider', 'recommend', 'reduce', 'increase', 'rebalance', 'action', 'suitable', 'appropriate'];

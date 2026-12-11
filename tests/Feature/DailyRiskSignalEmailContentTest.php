@@ -10,7 +10,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * The daily email is descriptive only: score, band and a disclaimer. It must
+ * The daily email is descriptive only: score, equity exposure and a
+ * disclaimer. (Dec 2026: it used to print a LOW / MEDIUM / HIGH band, which
+ * reads as the SEBI riskometer; BandWordSurfacesTest checks it no longer does.) It must
  * carry no prescriptive language and no claims about current market
  * conditions — nothing in the system observes markets, and RiskSignal is not a
  * SEBI-registered Investment Adviser.
@@ -27,13 +29,13 @@ class DailyRiskSignalEmailContentTest extends TestCase
         'this week',
     ];
 
-    private function render(int $score, string $level): string
+    private function render(int $score, ?float $equity): string
     {
         $user = User::factory()->make(['name' => 'Asha Rao']);
 
         // A prescriptive next-action string is passed on purpose: the email
         // must not render it anywhere.
-        $mail = new DailyRiskSignalMail($user, $score, $level, 'You should consider rebalancing before the market moves.');
+        $mail = new DailyRiskSignalMail($user, $score, $equity, 'You should consider rebalancing before the market moves.');
 
         return $mail->render();
     }
@@ -41,43 +43,44 @@ class DailyRiskSignalEmailContentTest extends TestCase
     public static function bands(): array
     {
         return [
-            'low' => [18, 'LOW'],
-            'medium' => [47, 'MEDIUM'],
-            'high' => [82, 'HIGH'],
+            'debt heavy' => [18, 12.5],
+            'mixed' => [47, 60.0],
+            'equity heavy' => [82, 96.4],
+            'no equity figure stored' => [40, null],
         ];
     }
 
     #[DataProvider('bands')]
-    public function test_the_rendered_email_contains_no_banned_terms(int $score, string $level): void
+    public function test_the_rendered_email_contains_no_banned_terms(int $score, ?float $equity): void
     {
-        $html = mb_strtolower($this->render($score, $level));
+        $html = mb_strtolower($this->render($score, $equity));
 
         foreach (self::BANNED_TERMS as $term) {
-            $this->assertStringNotContainsString($term, $html, "Rendered {$level} email contains \"{$term}\".");
+            $this->assertStringNotContainsString($term, $html, "Rendered email (score {$score}) contains \"{$term}\".");
         }
     }
 
     #[DataProvider('bands')]
-    public function test_the_rendered_email_still_delivers_score_band_and_disclaimer(int $score, string $level): void
+    public function test_the_rendered_email_still_delivers_score_equity_exposure_and_disclaimer(int $score, ?float $equity): void
     {
-        $html = $this->render($score, $level);
+        $html = $this->render($score, $equity);
 
         $this->assertStringContainsString((string) $score, $html);
-        $this->assertStringContainsString($level, $html);
+        $this->assertStringContainsString($equity === null ? '—' : number_format($equity, 1).'%', $html);
         $this->assertStringContainsString('It is not investment advice', $html);
         $this->assertStringContainsString('not registered as an Investment Adviser under SEBI regulations', $html);
         $this->assertStringContainsString('prices are not refreshed daily', $html);
     }
 
     #[DataProvider('bands')]
-    public function test_the_rendered_email_links_to_the_setting_that_stops_it(int $score, string $level): void
+    public function test_the_rendered_email_links_to_the_setting_that_stops_it(int $score, ?float $equity): void
     {
-        $html = $this->render($score, $level);
+        $html = $this->render($score, $equity);
 
         $this->assertMatchesRegularExpression(
             '#<a\s[^>]*href="'.preg_quote(route('profile.edit'), '#').'"[^>]*>\s*Unsubscribe\s*</a>#i',
             $html,
-            "Rendered {$level} email has no unsubscribe link to the profile settings page.",
+            "Rendered email (score {$score}) has no unsubscribe link to the profile settings page.",
         );
     }
 

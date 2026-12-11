@@ -30,7 +30,9 @@
 
     @if($profile)
         <div style="background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.2);color:#93c5fd;padding:.85rem 1.1rem;border-radius:12px;margin-bottom:1.5rem;font-size:.85rem;">
-            Current tolerance score: <strong>{{ number_format($profile->capacity_score, 0) }} ({{ $profile->level() }})</strong> — saving below will replace it.
+            {{-- The number with its scale and no label: a Low / Medium / High word
+                 would read as the SEBI riskometer or as a suitability category. --}}
+            Current questionnaire score: <strong>{{ number_format($profile->capacity_score, 0) }} of 100</strong> (0 = the most cautious answer to every question, 100 = the most risk-accepting answer) — saving below will replace it.
         </div>
     @endif
 

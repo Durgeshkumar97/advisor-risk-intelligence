@@ -15,12 +15,6 @@
     $isCancelled     = $hasSubscription && $subscription->isCancelled() && ! $isExpired;
     $hasRiskScore    = $riskScore !== null;
     $hasFiles        = $recentFiles->isNotEmpty();
-
-    $riskBadgeClass = match($riskLevel) {
-        'HIGH'   => 'dashboard-risk-badge-high',
-        'MEDIUM' => 'dashboard-risk-badge-medium',
-        default  => 'dashboard-risk-badge-low',
-    };
 @endphp
 
 <div class="dashboard-wrapper">
@@ -212,12 +206,24 @@
 
             @if($hasRiskScore)
 
+                @if($scoredPortfolioName)
+                <div class="dashboard-meta" style="font-size:.85rem;font-weight:600;margin-top:.35rem;">
+                    {{ $scoredPortfolioName }}
+                </div>
+                @endif
+
                 <div class="dashboard-risk-score">
                     {{ number_format($riskScore, 0) }}
                 </div>
 
-                <div class="dashboard-risk-badge {{ $riskBadgeClass }}">
-                    {{ $riskLevel }} RISK
+                {{-- The number and the equity exposure, as on the PDF's page one.
+                     No Low / Medium / High badge: it reads as the SEBI riskometer. --}}
+                <div class="dashboard-meta" style="font-size:.9rem;margin-top:.5rem;">
+                    Equity exposure <strong>{{ $equityExposure !== null ? number_format($equityExposure, 1).'%' : '—' }}</strong>
+                </div>
+
+                <div class="dashboard-meta" style="font-size:.72rem;margin-top:.35rem;opacity:.75;">
+                    {{ \App\Services\ReportBreakdown::RISKOMETER_NOTE }}
                 </div>
 
                 @if($riskGeneratedAt)
@@ -249,16 +255,18 @@
 
         </div>
 
-        {{-- OBSERVATIONS CARD — same source and wording as the PDF's
-             "Observations" box (meta.next_action); do not reintroduce a
-             second, level-keyed card here. See PortfolioRiskCalculator::
-             buildNextAction() for why this text is observational only. --}}
+        {{-- OBSERVATIONS CARD — the same lines as the PDF's "Observations"
+             box (ReportBreakdown::observations): a stored flag sentence, then
+             the facts. Never a level-keyed card, never the stored band
+             sentence. --}}
         <div class="dashboard-card">
 
             <div class="dashboard-label">Observations</div>
 
             <div class="dashboard-message">
-                {{ $nextAction }}
+                @foreach($observations as $line)
+                <p style="margin:0 0 .5rem;">{{ $line }}</p>
+                @endforeach
             </div>
 
             @if(!$hasFiles)
