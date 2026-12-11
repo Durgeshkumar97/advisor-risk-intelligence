@@ -715,6 +715,7 @@
                 <input
                     type="text"
                     name="advisor_name"
+                    value="{{ old('advisor_name') }}"
                     placeholder="Your name"
                     required
                     style="
@@ -730,6 +731,7 @@
                 <input
                     type="tel"
                     name="whatsapp"
+                    value="{{ old('whatsapp') }}"
                     placeholder="Phone number"
                     required
                     style="
@@ -745,6 +747,7 @@
                 <input
                     type="email"
                     name="email"
+                    value="{{ old('email') }}"
                     placeholder="Email address"
                     required
                     style="
@@ -760,6 +763,7 @@
                 <input
                     type="text"
                     name="firm_name"
+                    value="{{ old('firm_name') }}"
                     placeholder="Firm name"
                     required
                     style="
