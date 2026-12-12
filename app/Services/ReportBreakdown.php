@@ -208,6 +208,21 @@ class ReportBreakdown
     }
 
     /**
+     * The Market Risk Context box: which day's market data, its score, and the
+     * multiplier it put on this portfolio's score. The snapshot also stores a
+     * severity label, regime words and a warning text; none of them is printed
+     * (the warning text is written as advice).
+     */
+    public static function marketContextLine(array $context): string
+    {
+        $line = sprintf('Market data as of %s. Market score: %s/100.', $context['date'], number_format((float) $context['score'], 0));
+
+        return isset($context['multiplier_used'])
+            ? $line.sprintf(' Market multiplier applied to the portfolio score: %s.', self::trim((float) $context['multiplier_used'], 2))
+            : $line;
+    }
+
+    /**
      * The Observations lines: the calculator's flag-driven sentence, when it
      * has one, then the facts. The band-only fallback sentence is left out:
      * it names a band, and the facts say more.
