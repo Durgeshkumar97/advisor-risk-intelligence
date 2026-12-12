@@ -72,6 +72,7 @@ One cron entry runs all scheduled commands — see the schedule overview below. 
 | Every minute | `queue:work --stop-when-empty` | Process queued jobs (portfolio processing, email) |
 | 00:05 daily | `subscriptions:expire` | Mark expired subscriptions |
 | 02:00 daily | `users:purge` | Permanently delete users soft-deleted past the 30-day retention window |
+| 02:30 daily | `storage:quarantine-orphans --delete-expired --apply` | Delete orphaned files quarantined more than 7 days ago (moving files there is manual) |
 | 03:00 daily | `backup:database` | Daily database backup |
 | Every 30 min | Closure | Fail stale pending payments (>60 min old) |
 | Hourly | `portfolio:cleanup-temp-dirs` | Remove orphaned ZIP-extraction temp directories left behind by a killed job |

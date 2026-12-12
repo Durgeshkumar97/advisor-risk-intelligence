@@ -88,6 +88,21 @@ return Application::configure(basePath: dirname(__DIR__))
 
         /*
         |--------------------------------------------------------------------------
+        | EXPIRED QUARANTINE BATCHES (daily at 02:30)
+        |--------------------------------------------------------------------------
+        |
+        | Deletes what storage:quarantine-orphans moved aside more than 7 days
+        | ago, so that client data does not stay there because someone forgot.
+        | It never moves anything: that is only ever done by hand.
+        |
+        */
+
+        $schedule->command('storage:quarantine-orphans --delete-expired --apply')
+            ->dailyAt('02:30')
+            ->withoutOverlapping(10);
+
+        /*
+        |--------------------------------------------------------------------------
         | DAILY DATABASE BACKUP (03:00 — off-peak, after risk:generate at 08:00
         | and away from queue:work's every-minute cycle)
         |--------------------------------------------------------------------------
