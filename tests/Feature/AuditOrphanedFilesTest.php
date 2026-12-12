@@ -219,4 +219,14 @@ class AuditOrphanedFilesTest extends TestCase
         $this->assertStringContainsString('TOTAL: 0 (0.0 B)', $output);
         $this->assertStringContainsString('uploads: 1 missing of 3 (1 found in an older place, 0 not found at all)', $output);
     }
+
+    public function test_it_shows_what_is_in_quarantine_apart_from_the_orphans(): void
+    {
+        Storage::disk('quarantine')->put('2026-12-01_120000/portfolios/reports/2026/06/a.pdf', str_repeat('x', 2048));
+
+        $output = $this->audit();
+
+        $this->assertStringContainsString('TOTAL: 0 (0.0 B)', $output);
+        $this->assertStringContainsString('1 batch(es), files: 1 (2.0 KB)', strstr($output, 'IN QUARANTINE'));
+    }
 }

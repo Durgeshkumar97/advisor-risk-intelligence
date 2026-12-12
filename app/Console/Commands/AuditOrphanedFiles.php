@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Support\OrphanedFile;
 use App\Support\PortfolioTempFiles;
+use App\Support\Quarantine;
 use App\Support\StoredFile;
+use App\Support\StoredFileIndex;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Number;
 use Throwable;
 
@@ -16,8 +17,9 @@ use Throwable;
  * Counts stored files that no database row points to, and rows that point to a
  * file that is not there.
  *
- * Read-only: nothing in this class deletes, moves or writes, with or without
- * --dry-run. It prints counts and sizes, never a filename or a path: signup
+ * Read-only: nothing in this class deletes, moves or changes a file, with or
+ * without --dry-run. (Opening the quarantine disk creates its empty folder the
+ * first time.) It prints counts and sizes, never a filename or a path: signup
  * documents from before 22 May 2026 kept the name they were uploaded with,
  * which can name a client.
  */
@@ -28,16 +30,6 @@ class AuditOrphanedFiles extends Command
 
     protected $description = 'Count stored files no database row points to, and rows whose file is missing. Read-only.';
 
-    /**
-     * A file is written before its row is committed, so one this new may belong
-     * to an upload or a job that has not finished.
-     */
-    private const RECENT_SECONDS = 3600;
-
-    private const TYPE_UPLOADS = 'uploads (incl. ZIP-extracted)';
-
-    private const TYPE_OTHER = 'other';
-
     /** @var array<string, array{files: int, bytes: int}> */
     private array $orphans = [];
 
@@ -45,11 +37,11 @@ class AuditOrphanedFiles extends Command
 
     private int $recentBytes = 0;
 
-    public function handle(PortfolioTempFiles $tempFiles): int
+    public function handle(StoredFileIndex $index, PortfolioTempFiles $tempFiles, Quarantine $quarantine): int
     {
         $this->info('Read-only audit: nothing is deleted.');
 
-        $types = [self::TYPE_UPLOADS, StoredFile::REPORT, StoredFile::BUNDLE, StoredFile::SIGNUP, self::TYPE_OTHER, 'temp extraction folders', 'temp bundle ZIPs'];
+        $types = [OrphanedFile::UPLOADS, StoredFile::REPORT, StoredFile::BUNDLE, StoredFile::SIGNUP, OrphanedFile::OTHER, 'temp extraction folders', 'temp bundle ZIPs'];
         $this->orphans = array_fill_keys($types, ['files' => 0, 'bytes' => 0]);
 
         // Everything is worked out before anything is printed. An exception from
@@ -57,12 +49,16 @@ class AuditOrphanedFiles extends Command
         try {
             // Files are listed BEFORE the rows are read: a file and row created
             // in between would otherwise be counted as an orphan.
-            $onDisk = $this->filesOnDisk();
-            $rowFiles = $this->filesRowsPointTo();
+            $onDisk = $index->filesOnDisk();
+            $rowFiles = $index->filesRowsPointTo();
 
-            $this->countOrphans($onDisk, $rowFiles);
+            foreach ($index->orphans($onDisk, $rowFiles) as $file) {
+                $this->count($file->type, $file->bytes, $file->modifiedAt);
+            }
+
             $this->countTempFiles($tempFiles);
             $missing = $this->missingFigures($rowFiles);
+            $batches = $quarantine->batches();
         } catch (Throwable $e) {
             $this->error('Could not read the stored files ('.class_basename($e).'). No figures are shown because they would be incomplete.');
 
@@ -74,72 +70,11 @@ class AuditOrphanedFiles extends Command
         $this->line('ROWS WHOSE FILE IS MISSING (not at the path the row holds)');
         array_map($this->line(...), $missing);
 
+        $this->newLine();
+        $this->line('IN QUARANTINE (moved by storage:quarantine-orphans)');
+        $this->line($this->figures(count($batches).' batch(es), files', array_sum(array_column($batches, 'files')), array_sum(array_column($batches, 'bytes'))));
+
         return Command::SUCCESS;
-    }
-
-    /**
-     * Keyed by absolute path, because the default disk's root contains the
-     * portfolios disk's and the same file must not be counted twice.
-     *
-     * @return array<string, array{disk: string, path: string}>
-     */
-    private function filesOnDisk(): array
-    {
-        $files = [];
-
-        foreach (array_unique([StoredFile::PORTFOLIOS_DISK, config('filesystems.default'), 'local']) as $disk) {
-            foreach (Storage::disk($disk)->allFiles() as $path) {
-                if (basename($path) !== '.gitignore') {
-                    $files[Storage::disk($disk)->path($path)] ??= ['disk' => $disk, 'path' => $path];
-                }
-            }
-        }
-
-        return $files;
-    }
-
-    /**
-     * Includes soft-deleted users' rows: their files are still wanted until
-     * users:purge runs.
-     *
-     * @return list<StoredFile>
-     */
-    private function filesRowsPointTo(): array
-    {
-        $files = [];
-
-        foreach (DB::table('portfolio_files')->orderBy('id')->select(['id', 'path', 'report_path', 'bundle_report_path', 'meta'])->lazy() as $row) {
-            array_push($files, ...StoredFile::fromPortfolioFile($row));
-        }
-
-        foreach (DB::table('client_intakes')->whereNotNull('document_path')->where('document_path', '!=', '')->pluck('document_path') as $path) {
-            $files[] = StoredFile::fromSignupDocument($path);
-        }
-
-        return $files;
-    }
-
-    /**
-     * @param  array<string, array{disk: string, path: string}>  $onDisk
-     * @param  list<StoredFile>  $rowFiles
-     */
-    private function countOrphans(array $onDisk, array $rowFiles): void
-    {
-        $referenced = [];
-
-        foreach ($rowFiles as $file) {
-            foreach ($file->locations as ['disk' => $disk, 'path' => $path]) {
-                $referenced[Storage::disk($disk)->path($path)] = true;
-            }
-        }
-
-        foreach (array_diff_key($onDisk, $referenced) as ['disk' => $disk, 'path' => $path]) {
-            $this->count(
-                $this->typeOf($path),
-                Storage::disk($disk)->size($path),
-                Storage::disk($disk)->lastModified($path),
-            );
-        }
     }
 
     private function countTempFiles(PortfolioTempFiles $tempFiles): void
@@ -161,7 +96,7 @@ class AuditOrphanedFiles extends Command
 
     private function count(string $type, int $bytes, int $modifiedAt): void
     {
-        if ($modifiedAt > time() - self::RECENT_SECONDS) {
+        if ($modifiedAt > time() - OrphanedFile::RECENT_SECONDS) {
             $this->recent++;
             $this->recentBytes += $bytes;
 
@@ -170,17 +105,6 @@ class AuditOrphanedFiles extends Command
 
         $this->orphans[$type]['files']++;
         $this->orphans[$type]['bytes'] += $bytes;
-    }
-
-    private function typeOf(string $path): string
-    {
-        return match (true) {
-            str_starts_with($path, 'private_uploads/') => StoredFile::SIGNUP,
-            str_starts_with($path, 'reports/') && str_ends_with($path, '-bundle.zip') => StoredFile::BUNDLE,
-            str_starts_with($path, 'reports/') && str_ends_with($path, '.pdf') => StoredFile::REPORT,
-            preg_match('#^\d{4}/\d{2}/[^/]+$#', $path) === 1 => self::TYPE_UPLOADS,
-            default => self::TYPE_OTHER,
-        };
     }
 
     private function printOrphans(int $scanned): void

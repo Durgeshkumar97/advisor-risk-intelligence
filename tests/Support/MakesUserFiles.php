@@ -25,6 +25,7 @@ trait MakesUserFiles
         Mail::fake();
         Storage::fake('local');
         Storage::fake('portfolios');
+        Storage::fake('quarantine');
         config(['filesystems.default' => 'local']);
         $this->mock(StockRiskService::class)->shouldReceive('classifyBatch')->andReturn([]);
     }

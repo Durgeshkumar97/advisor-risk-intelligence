@@ -71,6 +71,31 @@ return [
 
         /*
         |--------------------------------------------------------------------------
+        | QUARANTINE
+        |--------------------------------------------------------------------------
+        |
+        | Files storage:quarantine-orphans moved out of the disks above, kept
+        | for 7 days. Outside app/private, so that the orphan audit does not
+        | find them again, and outside app/public, which is the only storage
+        | folder linked into the web root. Folders are created owner-only.
+        |
+        */
+
+        'quarantine' => [
+
+            'driver' => 'local',
+
+            'root' => storage_path('app/quarantine'),
+
+            'serve' => false,
+
+            'throw' => false,
+
+            'report' => false,
+        ],
+
+        /*
+        |--------------------------------------------------------------------------
         | PUBLIC STORAGE
         |--------------------------------------------------------------------------
         */
