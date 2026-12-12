@@ -4,8 +4,12 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 class PurgeDeletedUsers extends Command
@@ -129,10 +133,40 @@ class PurgeDeletedUsers extends Command
         DB::table('password_reset_tokens')->where('email', $email)->delete();
 
         // 8. client_intakes (keyed by email, no FK)
-        DB::table('client_intakes')->where('email', $email)->delete();
+        $documents = $this->signupDocuments($email);
+        $this->clientIntakes($email)->delete();
 
         // 9. the user row itself
         $user->forceDelete();
+
+        // 10. the document uploaded with the signup. Last, so a failed DELETE
+        //     above leaves the file alone. Throwing rolls the rows back, so the
+        //     path is not lost and the next run tries again; a file already gone
+        //     counts as deleted.
+        foreach ($documents as $path) {
+            if (! Storage::delete($path)) {
+                throw new RuntimeException('Could not delete a signup document from storage.');
+            }
+        }
+    }
+
+    /**
+     * The user's signups. The signup keeps the email as it was typed while the
+     * user row holds it in lower case, and SQLite compares case-sensitively.
+     */
+    private function clientIntakes(string $email): Builder
+    {
+        return DB::table('client_intakes')->whereRaw('LOWER(email) = ?', [Str::lower($email)]);
+    }
+
+    /**
+     * Paths on the default disk, where StoreIfaTrialLeadAction stores them.
+     *
+     * @return list<string>
+     */
+    private function signupDocuments(string $email): array
+    {
+        return $this->clientIntakes($email)->pluck('document_path')->filter()->values()->all();
     }
 
     /**
@@ -155,7 +189,8 @@ class PurgeDeletedUsers extends Command
                 ->orWhere('email', $user->email)
                 ->count(),
             'password_reset_tokens' => DB::table('password_reset_tokens')->where('email', $user->email)->count(),
-            'client_intakes' => DB::table('client_intakes')->where('email', $user->email)->count(),
+            'client_intakes' => $this->clientIntakes($user->email)->count(),
+            'signup_documents' => count($this->signupDocuments($user->email)),
         ];
 
         $summary = collect($counts)
