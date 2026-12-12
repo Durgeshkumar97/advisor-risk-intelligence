@@ -3,11 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\StoredFile;
 use Illuminate\Console\Command;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -15,9 +15,9 @@ use Throwable;
 class PurgeDeletedUsers extends Command
 {
     protected $signature = 'users:purge
-                            {--dry-run : List affected users and related records without deleting anything}';
+                            {--dry-run : List affected users, files and related records without deleting anything}';
 
-    protected $description = 'Permanently delete users soft-deleted more than 30 days ago, plus their related records.';
+    protected $description = 'Permanently delete users soft-deleted more than 30 days ago, plus their files and related records.';
 
     /**
      * Accounts soft-deleted on or before this many days ago are purged.
@@ -47,6 +47,7 @@ class PurgeDeletedUsers extends Command
         ));
 
         $purged = 0;
+        $failed = 0;
 
         foreach ($users as $user) {
             if ($dryRun) {
@@ -58,14 +59,29 @@ class PurgeDeletedUsers extends Command
             try {
                 // One transaction per user: a partial failure rolls back this
                 // user's deletions entirely rather than leaving orphaned records.
-                DB::transaction(function () use ($user): void {
-                    $this->purgeUser($user);
+                $files = DB::transaction(function () use ($user, $cutoff): ?array {
+                    // The list above may be minutes old. Someone who came back
+                    // since then must not lose their files.
+                    $stillDeleted = User::onlyTrashed()
+                        ->whereKey($user->id)
+                        ->where('deleted_at', '<=', $cutoff)
+                        ->lockForUpdate()
+                        ->first();
+
+                    return $stillDeleted === null ? null : $this->purgeUser($stillDeleted);
                 });
+
+                if ($files === null) {
+                    $this->warn("Skipped user #{$user->id}: no longer deleted.");
+
+                    continue;
+                }
 
                 // Hash the email — never log PII in plain text.
                 Log::info('PurgeDeletedUsers: purged user', [
                     'id' => $user->id,
                     'email_hash' => hash('sha256', $user->email),
+                    'files' => $files,
                 ]);
 
                 $purged++;
@@ -77,6 +93,8 @@ class PurgeDeletedUsers extends Command
                 ]);
 
                 $this->error("Failed to purge user #{$user->id}: {$e->getMessage()}");
+
+                $failed++;
             }
         }
 
@@ -88,21 +106,34 @@ class PurgeDeletedUsers extends Command
 
         $this->info("Purged {$purged} user(s) past 30-day retention window.");
 
-        return Command::SUCCESS;
+        // Non-zero, so the scheduler reports it: a user who cannot be purged is
+        // retried every night, and nobody would otherwise be told.
+        return $failed === 0 ? Command::SUCCESS : Command::FAILURE;
     }
 
     /**
-     * Hard-delete a single user and every record tied to it.
+     * Hard-delete a single user: their files, then every record tied to them.
      *
-     * Order = children before parents, so we never trip an FK constraint
+     * Files go first because the rows are the only record of where they are. If
+     * one cannot be deleted this throws with every row still in place, and the
+     * next run tries again.
+     *
+     * Row order = children before parents, so we never trip an FK constraint
      * regardless of each FK's on-delete rule. payments and risk_scores are
      * nullOnDelete (a bare forceDelete would orphan them), and client_intakes /
      * password_reset_tokens are linked by email with no FK at all — so all four
      * must be deleted explicitly here.
+     *
+     * @return array<string, int> files deleted, by type
      */
-    private function purgeUser(User $user): void
+    private function purgeUser(User $user): array
     {
         $email = $user->email;
+        $files = $this->storedFiles($user);
+        $counts = $this->countFiles($files);
+
+        $this->deleteFiles($files);
+
         $portfolioIds = DB::table('portfolios')->where('user_id', $user->id)->pluck('id');
 
         // 1. portfolio_files (FK user_id cascades, but delete explicitly)
@@ -133,21 +164,83 @@ class PurgeDeletedUsers extends Command
         DB::table('password_reset_tokens')->where('email', $email)->delete();
 
         // 8. client_intakes (keyed by email, no FK)
-        $documents = $this->signupDocuments($email);
         $this->clientIntakes($email)->delete();
 
         // 9. the user row itself
         $user->forceDelete();
 
-        // 10. the document uploaded with the signup. Last, so a failed DELETE
-        //     above leaves the file alone. Throwing rolls the rows back, so the
-        //     path is not lost and the next run tries again; a file already gone
-        //     counts as deleted.
-        foreach ($documents as $path) {
-            if (! Storage::delete($path)) {
-                throw new RuntimeException('Could not delete a signup document from storage.');
+        return $counts;
+    }
+
+    /**
+     * Every file the user's rows point to.
+     *
+     * @return list<StoredFile>
+     */
+    private function storedFiles(User $user): array
+    {
+        $portfolioFiles = DB::table('portfolio_files')
+            ->where('user_id', $user->id)
+            ->get(['path', 'report_path', 'bundle_report_path', 'meta'])
+            ->flatMap(fn (object $row) => StoredFile::fromPortfolioFile($row));
+
+        $signupDocuments = $this->clientIntakes($user->email)
+            ->pluck('document_path')
+            ->filter()
+            ->map(fn (string $path) => StoredFile::fromSignupDocument($path));
+
+        return [...$portfolioFiles, ...$signupDocuments];
+    }
+
+    /**
+     * Tries every file even after one fails, so that a single stuck file does
+     * not keep the others on disk as well.
+     *
+     * @param  list<StoredFile>  $files
+     */
+    private function deleteFiles(array $files): void
+    {
+        $failures = [];
+
+        foreach ($files as $file) {
+            try {
+                $deleted = $file->delete();
+            } catch (Throwable) {
+                $deleted = false;
+            }
+
+            if (! $deleted) {
+                $failures[$file->type] = ($failures[$file->type] ?? 0) + 1;
             }
         }
+
+        if ($failures !== []) {
+            // Counts only: an old signup document's filename can name a client.
+            throw new RuntimeException('Could not delete from storage: '.$this->summarise($failures).'. Rows kept for the next run.');
+        }
+    }
+
+    /**
+     * @param  list<StoredFile>  $files
+     * @return array<string, int>
+     */
+    private function countFiles(array $files): array
+    {
+        $counts = array_fill_keys([...StoredFile::TYPES, 'files_already_missing'], 0);
+
+        foreach ($files as $file) {
+            $counts[$file->exists() ? $file->type : 'files_already_missing']++;
+        }
+
+        return $counts;
+    }
+
+    /** @param  array<string, int>  $counts */
+    private function summarise(array $counts): string
+    {
+        return collect($counts)
+            ->map(fn ($count, $name) => "{$name}={$count}")
+            ->implode(', ');
     }
 
     /**
@@ -157,16 +250,6 @@ class PurgeDeletedUsers extends Command
     private function clientIntakes(string $email): Builder
     {
         return DB::table('client_intakes')->whereRaw('LOWER(email) = ?', [Str::lower($email)]);
-    }
-
-    /**
-     * Paths on the default disk, where StoreIfaTrialLeadAction stores them.
-     *
-     * @return list<string>
-     */
-    private function signupDocuments(string $email): array
-    {
-        return $this->clientIntakes($email)->pluck('document_path')->filter()->values()->all();
     }
 
     /**
@@ -190,19 +273,18 @@ class PurgeDeletedUsers extends Command
                 ->count(),
             'password_reset_tokens' => DB::table('password_reset_tokens')->where('email', $user->email)->count(),
             'client_intakes' => $this->clientIntakes($user->email)->count(),
-            'signup_documents' => count($this->signupDocuments($user->email)),
         ];
 
-        $summary = collect($counts)
-            ->map(fn ($count, $table) => "{$table}={$count}")
-            ->implode(', ');
+        $files = $this->countFiles($this->storedFiles($user));
 
-        $this->line("  user #{$user->id} (deleted_at {$user->deleted_at->toDateTimeString()}): {$summary}");
+        $this->line("  user #{$user->id} (deleted_at {$user->deleted_at->toDateTimeString()}): {$this->summarise($counts)}");
+        $this->line("    files on disk: {$this->summarise($files)}");
 
         Log::info('PurgeDeletedUsers: [DRY RUN] would purge user', [
             'id' => $user->id,
             'email_hash' => hash('sha256', $user->email),
             'related' => $counts,
+            'files' => $files,
         ]);
     }
 }

@@ -33,6 +33,7 @@ class PurgeDeletedUsersDocumentTest extends TestCase
         Mail::fake();
         Notification::fake();
         Storage::fake(config('filesystems.default'));
+        Storage::fake('portfolios');
         Http::fake(['challenges.cloudflare.com/*' => Http::response(['success' => true])]);
 
         Plan::create([
@@ -123,9 +124,11 @@ class PurgeDeletedUsersDocumentTest extends TestCase
 
     public function test_when_the_document_cannot_be_deleted_the_rows_stay_for_the_next_run(): void
     {
-        $this->signUp('purged@example.test', '9000000001');
+        $path = $this->signUp('purged@example.test', '9000000001');
         $user = $this->softDelete('purged@example.test', 31);
-        Storage::shouldReceive('delete')->once()->andReturnFalse();
+        // A non-empty folder in its place: the storage layer refuses to delete it.
+        Storage::delete($path);
+        Storage::put($path.'/stuck', 'x');
 
         $this->artisan('users:purge')->expectsOutputToContain("Failed to purge user #{$user->id}");
 
