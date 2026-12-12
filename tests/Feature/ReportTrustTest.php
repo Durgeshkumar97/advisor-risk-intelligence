@@ -115,13 +115,31 @@ class ReportTrustTest extends TestCase
         return trim((string) preg_replace('/[\s\x{A0}]+/u', ' ', html_entity_decode(strip_tags($html))));
     }
 
-    /** The text between a heading and the next closing tag that ends its block. */
-    private static function section(string $html, string $from, string $to): string
+    /**
+     * No riskometer word anywhere in this HTML. Tags become spaces here, so a
+     * word in one cell cannot hide against the next cell: strip_tags alone
+     * turns "<td>MEDIUM</td><td>63</td>" into "MEDIUM63", where \b finds no word.
+     */
+    private function assertNoRiskometerWords(string $html, string $where, string $pattern = self::RISKOMETER_WORDS): void
+    {
+        $spaced = self::text((string) preg_replace('/<[^>]*>/', ' ', $html));
+
+        $this->assertDoesNotMatchRegularExpression($pattern, $spaced, "riskometer word in {$where}");
+    }
+
+    /** The HTML between a heading and the next closing tag that ends its block. */
+    private static function sectionHtml(string $html, string $from, string $to): string
     {
         $start = strpos($html, $from);
         self::assertNotFalse($start, "Section '{$from}' not found");
 
-        return self::text(substr($html, $start, strpos($html, $to, $start) - $start));
+        return substr($html, $start, strpos($html, $to, $start) - $start);
+    }
+
+    /** The same section as text. */
+    private static function section(string $html, string $from, string $to): string
+    {
+        return self::text(self::sectionHtml($html, $from, $to));
     }
 
     /** One holding's row in the holdings table, by name. */
@@ -141,9 +159,10 @@ class ReportTrustTest extends TestCase
         // Caveats that used to sit in the level column must not bring a level word back.
         $assets[6]->meta = array_replace_recursive($assets[6]->meta, ['stock_risk' => ['confidence' => 0.5, 'stale' => true]]);
 
-        $table = self::section($this->render($assets), 'Portfolio Holdings', '</table>');
+        $tableHtml = self::sectionHtml($this->render($assets), 'Portfolio Holdings', '</table>');
+        $table = self::text($tableHtml);
 
-        $this->assertDoesNotMatchRegularExpression(self::RISKOMETER_WORDS, $table);
+        $this->assertNoRiskometerWords($tableHtml, 'the holdings table');
         $this->assertStringNotContainsString('Level', $table);
         $this->assertStringContainsString('Limited underlying data', $table);
         $this->assertStringContainsString('Data may be outdated', $table);
@@ -211,11 +230,12 @@ class ReportTrustTest extends TestCase
     public function test_page_one_shows_the_number_and_equity_exposure_and_no_band_word(): void
     {
         $html = $this->render($this->holdings());
-        $tiles = self::section($html, '<table class="summary-table">', '</table>');
+        $tilesHtml = self::sectionHtml($html, '<table class="summary-table">', '</table>');
+        $tiles = self::text($tilesHtml);
 
         $this->assertStringContainsString('Equity exposure 55.0%', $tiles);
         $this->assertStringNotContainsString('Risk Level', $tiles);
-        $this->assertDoesNotMatchRegularExpression(self::RISKOMETER_WORDS, $tiles);
+        $this->assertNoRiskometerWords($tilesHtml, 'the page-one tiles');
         $this->assertStringContainsString(ReportBreakdown::RISKOMETER_NOTE, self::text($html));
     }
 
@@ -342,10 +362,11 @@ class ReportTrustTest extends TestCase
         $score = $this->scoreFor($assets);
         $score->fill(['user_id' => $user->id, 'portfolio_id' => $portfolio->id, 'generated_at' => now()])->save();
 
-        $text = self::text((new RiskReportMail($file, $score))->render());
+        $html = (new RiskReportMail($file, $score))->render();
+        $text = self::text($html);
 
         $this->assertStringNotContainsString('Risk Level', $text);
-        $this->assertDoesNotMatchRegularExpression('/\b(LOW|MEDIUM|HIGH)\b/', $text);
+        $this->assertNoRiskometerWords($html, 'the report email', '/\b(LOW|MEDIUM|HIGH)\b/');
         $this->assertStringContainsString('Equity exposure 55.0%', $text);
         $this->assertStringContainsString(ReportBreakdown::RISKOMETER_NOTE, $text);
         $this->assertStringContainsString('Observations: Equity exposure is 55.0% of portfolio value; the largest holding is 30.0% (Example Small Cap Fund); 8 holdings.', $text);
