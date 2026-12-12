@@ -10,16 +10,14 @@ use App\Models\PortfolioFile;
 use App\Models\Subscription;
 use App\Services\PortfolioUploadService;
 use App\Services\ZipClientLayout;
+use App\Support\StoredFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PortfolioUploadController extends Controller
 {
-    private const DISK = 'portfolios';
-
     /*
     |--------------------------------------------------------------------------
     | ZIP-BOMB CAPS
@@ -360,8 +358,13 @@ class PortfolioUploadController extends Controller
         }
 
         try {
-            if (Storage::disk(self::DISK)->exists($file->path)) {
-                Storage::disk(self::DISK)->delete($file->path);
+            // The upload, its PDF report and, for a ZIP, its bundle. The row is
+            // the only record of where they are, so it goes last and stays if
+            // any of them cannot be deleted.
+            foreach (StoredFile::fromPortfolioFile($file) as $stored) {
+                if (! $stored->delete()) {
+                    throw new \RuntimeException("Could not delete a stored file ({$stored->type}).");
+                }
             }
 
             $file->delete();
