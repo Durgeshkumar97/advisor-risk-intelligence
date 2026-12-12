@@ -46,11 +46,6 @@ class Subscription extends Model
         return $this->belongsTo(Plan::class);
     }
 
-    public function lead(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(Lead::class);
-    }
-
     /**
      * The payment that created or renewed this subscription.
      *

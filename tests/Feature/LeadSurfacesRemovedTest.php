@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Lead;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -19,7 +18,8 @@ require_once __DIR__.'/../Support/SharedFixtures.php';
  * leads table, which has never held a row in production, so the admin lead
  * pipeline (/admin/intakes) and the dashboard's lead figures went with it.
  *
- * The Lead model and the leads table stay; nothing here drops data.
+ * The Lead model is gone too. The leads table and subscriptions.lead_id stay,
+ * so these tests write their lead rows straight to the table.
  *
  * What a removed URL answers: Route::fallback (routes/web.php) registers
  * {fallbackPlaceholder} for GET and HEAD only. So a GET to a removed URL gets
@@ -62,18 +62,18 @@ class LeadSurfacesRemovedTest extends TestCase
     public function test_the_admin_lead_pipeline_is_gone(): void
     {
         $admin = adminUserFixture();
-        $lead = Lead::create(['name' => 'Invented Lead', 'phone' => '9000000002', 'status' => 'new']);
+        $leadId = DB::table('leads')->insertGetId(['name' => 'Invented Lead', 'phone' => '9000000002', 'status' => 'new']);
 
         $this->assertNoRoute($this->actingAs($admin)->get('/admin/intakes'));
-        $this->assertNoRoute($this->actingAs($admin)->get("/admin/intakes/{$lead->id}"));
-        $this->assertNoRoute($this->actingAs($admin)->post("/admin/intakes/{$lead->id}/status", ['status' => 'lost']));
+        $this->assertNoRoute($this->actingAs($admin)->get("/admin/intakes/{$leadId}"));
+        $this->assertNoRoute($this->actingAs($admin)->post("/admin/intakes/{$leadId}/status", ['status' => 'lost']));
 
-        $this->assertSame('new', $lead->fresh()->status);
+        $this->assertSame('new', DB::table('leads')->where('id', $leadId)->value('status'));
     }
 
     public function test_the_admin_dashboard_shows_no_lead_figures_and_reads_no_leads(): void
     {
-        Lead::create(['name' => 'Invented Lead', 'phone' => '9000000003', 'status' => 'new', 'selected_plan' => 'starter']);
+        DB::table('leads')->insert(['name' => 'Invented Lead', 'phone' => '9000000003', 'status' => 'new', 'selected_plan' => 'starter']);
 
         $leadQueries = [];
         DB::listen(function ($query) use (&$leadQueries) {

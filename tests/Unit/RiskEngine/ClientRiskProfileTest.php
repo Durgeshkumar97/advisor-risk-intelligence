@@ -89,17 +89,6 @@ it('throws on an out-of-range option index instead of silently scoring it as 0',
 });
 
 // ---------------------------------------------------------------------------
-// level() — same LOW/MEDIUM/HIGH thresholds as PortfolioRiskCalculator
-// ---------------------------------------------------------------------------
-
-it('labels capacity scores LOW/MEDIUM/HIGH using the same config thresholds as the portfolio score', function () {
-    expect(makeProfile(29.99)->level())->toBe('LOW');
-    expect(makeProfile(30.0)->level())->toBe('MEDIUM');
-    expect(makeProfile(69.99)->level())->toBe('MEDIUM');
-    expect(makeProfile(70.0)->level())->toBe('HIGH');
-});
-
-// ---------------------------------------------------------------------------
 // comparisonMessage() — two scores and their signed difference, nothing else
 // ---------------------------------------------------------------------------
 

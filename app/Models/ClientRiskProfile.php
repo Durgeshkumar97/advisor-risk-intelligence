@@ -133,11 +133,6 @@ class ClientRiskProfile extends Model
         return $map[$option];
     }
 
-    public function level(): string
-    {
-        return RiskScore::levelFromScore((float) $this->capacity_score);
-    }
-
     /*
     |--------------------------------------------------------------------------
     | COMPARISON — one sentence for the report

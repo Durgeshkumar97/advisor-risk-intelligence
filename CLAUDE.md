@@ -94,7 +94,7 @@ app/
     Middleware/     CheckSubscription ('paid'), EnsureActiveSubscription,
                     AdminOnly, Authenticate
   Models/           User, Subscription, Plan, Payment, Portfolio,
-                    PortfolioFile, PortfolioAsset, RiskScore, ClientIntake, Lead
+                    PortfolioFile, PortfolioAsset, RiskScore, ClientIntake
   Services/
     RiskEngine/     PortfolioParser, AssetRiskScorer, PortfolioRiskCalculator
     RazorpayService, SubscriptionService,
