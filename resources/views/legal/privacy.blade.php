@@ -122,14 +122,17 @@
 
                 <p>
                     Personal data associated with your account is retained while
-                    your account remains active. Upon account deletion, your data
-                    is permanently purged within 30 days.
+                    your account remains active. Upon account deletion, permanent
+                    deletion of your data runs after a 30-day window. Database
+                    backups containing the data expire within 7 further days.
                 </p>
 
                 <p>
                     Portfolio and client data uploaded by you is retained for the
-                    duration of your active subscription and deleted within 30
-                    days of account closure.
+                    duration of your active subscription. Upon account closure,
+                    permanent deletion runs after the same 30-day window, and
+                    database backups containing the data expire within 7 further
+                    days.
                 </p>
 
                 <p>

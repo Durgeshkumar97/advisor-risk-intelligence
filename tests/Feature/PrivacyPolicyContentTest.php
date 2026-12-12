@@ -18,10 +18,14 @@ class PrivacyPolicyContentTest extends TestCase
 {
     public function test_it_states_a_concrete_retention_period(): void
     {
-        $this->get(route('privacy'))
-            ->assertOk()
-            ->assertSee('permanently purged within 30 days')
-            ->assertSee('days of account closure');
+        // users:purge runs once an account has been deleted for 30 days, and
+        // backup:database keeps its dumps for 7: the page must not promise less.
+        $page = preg_replace('/\s+/', ' ', strip_tags($this->get(route('privacy'))->assertOk()->getContent()));
+
+        $this->assertStringContainsString('Upon account deletion, permanent deletion of your data runs after a 30-day window. Database backups containing the data expire within 7 further days.', $page);
+        $this->assertStringContainsString('Upon account closure, permanent deletion runs after the same 30-day window, and database backups containing the data expire within 7 further days.', $page);
+        $this->assertStringNotContainsString('purged within 30 days', $page);
+        $this->assertStringNotContainsString('deleted within 30 days', $page);
     }
 
     public function test_it_names_a_grievance_officer_with_a_response_window(): void
