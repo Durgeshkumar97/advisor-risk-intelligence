@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\PortfolioTempFiles;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -13,32 +14,27 @@ use Illuminate\Support\Facades\Log;
  * — but a queue timeout kills the worker process with SIGKILL, which cannot
  * be caught and skips finally entirely, leaking the temp directory. This
  * command sweeps for and removes any such directory old enough that it
- * can't still belong to an in-progress job.
+ * can't still belong to an in-progress job. AssembleBundleZip's temporary
+ * {uuid}-bundle.zip leaks the same way and is swept by the same rule.
  */
 class CleanupOrphanedZipTempDirs extends Command
 {
     protected $signature = 'portfolio:cleanup-temp-dirs
-                            {--dry-run : List directories that would be deleted, without deleting them}';
+                            {--dry-run : List what would be deleted, without deleting it}';
 
-    protected $description = 'Delete orphaned portfolio_zip_* temp directories left behind by killed/timed-out extraction jobs.';
+    protected $description = 'Delete orphaned portfolio_zip_* temp directories and temporary bundle ZIPs left behind by killed/timed-out jobs.';
 
-    // ProcessPortfolioFile's own job timeout is 300s — 1 hour is comfortably
-    // longer than timeout + retry/backoff, so this never touches a directory
-    // that could still be in active use.
-    private const MAX_AGE_SECONDS = 3600;
-
-    public function handle(): int
+    public function handle(PortfolioTempFiles $tempFiles): int
     {
         $dryRun = (bool) $this->option('dry-run');
-        $cutoff = time() - self::MAX_AGE_SECONDS;
-        $pattern = sys_get_temp_dir().DIRECTORY_SEPARATOR.'portfolio_zip_*';
+        $cutoff = time() - PortfolioTempFiles::MAX_AGE_SECONDS;
 
-        $candidates = glob($pattern, GLOB_ONLYDIR) ?: [];
+        $candidates = [...$tempFiles->extractionDirectories(), ...$tempFiles->bundleFiles()];
         $removed = 0;
         $skipped = 0;
 
-        foreach ($candidates as $dir) {
-            $mtime = @filemtime($dir);
+        foreach ($candidates as $path) {
+            $mtime = @filemtime($path);
 
             if ($mtime === false || $mtime >= $cutoff) {
                 $skipped++;
@@ -47,14 +43,19 @@ class CleanupOrphanedZipTempDirs extends Command
             }
 
             if ($dryRun) {
-                $this->info("[DRY RUN] Would remove: {$dir}");
+                $this->info("[DRY RUN] Would remove: {$path}");
                 $removed++;
 
                 continue;
             }
 
-            $this->removeDirectory($dir);
-            $this->info("Removed: {$dir}");
+            if (is_dir($path)) {
+                $this->removeDirectory($path);
+            } else {
+                @unlink($path);
+            }
+
+            $this->info("Removed: {$path}");
             $removed++;
         }
 
