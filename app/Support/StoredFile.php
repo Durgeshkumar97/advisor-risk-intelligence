@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\WhitespacePathNormalizer;
 
 /**
  * One file belonging to a user, as a database row refers to it.
@@ -72,10 +73,11 @@ final readonly class StoredFile
                 continue;
             }
 
-            $locations = [['disk' => self::PORTFOLIOS_DISK, 'path' => $path]];
+            $normalised = self::normalise($path);
+            $locations = [['disk' => self::PORTFOLIOS_DISK, 'path' => $normalised]];
 
-            if (str_starts_with($path, self::MIGRATION_PREFIX)) {
-                $locations[] = ['disk' => self::PORTFOLIOS_DISK, 'path' => substr($path, strlen(self::MIGRATION_PREFIX))];
+            if (str_starts_with($normalised, self::MIGRATION_PREFIX)) {
+                $locations[] = ['disk' => self::PORTFOLIOS_DISK, 'path' => substr($normalised, strlen(self::MIGRATION_PREFIX))];
             }
 
             $files[] = new self($type, $path, $locations);
@@ -87,10 +89,18 @@ final readonly class StoredFile
     /** The document uploaded with a signup (client_intakes.document_path). */
     public static function fromSignupDocument(string $path): self
     {
+        $normalised = self::normalise($path);
+
         return new self(self::SIGNUP, $path, [
-            ['disk' => config('filesystems.default'), 'path' => $path],
-            ['disk' => self::PORTFOLIOS_DISK, 'path' => $path],
+            ['disk' => config('filesystems.default'), 'path' => $normalised],
+            ['disk' => self::PORTFOLIOS_DISK, 'path' => $normalised],
         ]);
+    }
+
+    /** Whether the 2026_06_26 migration changed this path. */
+    public function hasMigrationPrefix(): bool
+    {
+        return $this->type !== self::SIGNUP && str_starts_with($this->locations[0]['path'], self::MIGRATION_PREFIX);
     }
 
     public function exists(): bool
@@ -128,6 +138,16 @@ final readonly class StoredFile
         }
 
         return $deleted;
+    }
+
+    /**
+     * The path as the storage layer reads it, and as it lists it: "2026//07/a"
+     * opens "2026/07/a". Comparing the stored text with a listing would call a
+     * file that has a row an orphan.
+     */
+    private static function normalise(string $path): string
+    {
+        return (new WhitespacePathNormalizer)->normalizePath($path);
     }
 
     /** @param  array{disk: string, path: string}  $location */

@@ -212,7 +212,7 @@ class AuditOrphanedFiles extends Command
         foreach ($rowFiles as $file) {
             $counts[$file->type]['paths']++;
 
-            if ($file->type !== StoredFile::SIGNUP && str_starts_with($file->path, StoredFile::MIGRATION_PREFIX)) {
+            if ($file->hasMigrationPrefix()) {
                 $prefixed++;
             }
 

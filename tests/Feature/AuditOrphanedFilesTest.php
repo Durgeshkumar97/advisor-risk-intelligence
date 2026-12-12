@@ -156,4 +156,67 @@ class AuditOrphanedFilesTest extends TestCase
         // A file only its old path leads to still has a row: not an orphan.
         $this->assertStringContainsString('TOTAL: 0 (0.0 B)', $output);
     }
+
+    /**
+     * The same mix production had on 12 Dec 2026: 148 paths carrying the June
+     * prefix, 124 without it, and 16 files with no row.
+     */
+    public function test_no_file_a_prefixed_row_leads_to_is_ever_counted_as_an_orphan(): void
+    {
+        $user = User::factory()->create();
+        $stored = function (string $path, bool $prefixed): string {
+            $this->putAged('portfolios', $path, 10);
+
+            return ($prefixed ? 'portfolios/' : '').$path;
+        };
+
+        for ($i = 0; $i < 26; $i++) {
+            $this->fileRow($user, [
+                'path' => $stored("2026/06/zip{$i}.zip", $i < 9),
+                'bundle_report_path' => $stored("reports/2026/06/{$i}-bundle.zip", $i < 9),
+            ]);
+        }
+        for ($i = 0; $i < 133; $i++) {
+            $this->fileRow($user, [
+                'path' => $stored("2026/06/client{$i}.csv", $i < 70),
+                'report_path' => $i < 87 ? $stored("reports/2026/06/{$i}.pdf", $i < 60) : null,
+                'meta' => ['extracted_from_zip_id' => 1],
+            ]);
+        }
+
+        // Every file has a row, 148 of them only through the older place.
+        $output = $this->audit();
+        $this->assertStringContainsString('TOTAL: 0 (0.0 B)', $output);
+        $this->assertStringContainsString('Stored files checked: 272', $output);
+        foreach (['uploads: 9 missing of 26 (9', 'zip_extracted: 70 missing of 133 (70', 'reports: 60 missing of 87 (60', 'bundles: 9 missing of 26 (9', 'prefix: 148'] as $line) {
+            $this->assertStringContainsString($line, $output);
+        }
+
+        // 16 files with no row: those 16 and nothing else.
+        foreach (['2026/06/loose%d.csv' => 8, 'reports/2026/06/loose%d.pdf' => 6, 'reports/2026/06/loose%d-bundle.zip' => 2] as $name => $count) {
+            for ($i = 0; $i < $count; $i++) {
+                $this->putAged('portfolios', sprintf($name, $i), 10);
+            }
+        }
+        $output = $this->audit();
+        foreach (['uploads (incl. ZIP-extracted): 8 (', 'reports: 6 (', 'bundles: 2 (', 'TOTAL: 16 (', 'Stored files checked: 288'] as $line) {
+            $this->assertStringContainsString($line, $output);
+        }
+    }
+
+    public function test_a_row_whose_path_is_written_oddly_still_owns_its_file(): void
+    {
+        $user = User::factory()->create();
+        foreach (['2026//07/a.csv' => '2026/07/a.csv', './2026/07/b.csv' => '2026/07/b.csv', '/portfolios/2026/07/c.csv' => '2026/07/c.csv'] as $stored => $real) {
+            $this->fileRow($user, ['path' => $stored]);
+            $this->putAged('portfolios', $real, 1024);
+        }
+        $this->signupRow('odd@example.test', 'private_uploads//d.pdf');
+        $this->putAged('local', 'private_uploads/d.pdf', 1024);
+
+        $output = $this->audit();
+
+        $this->assertStringContainsString('TOTAL: 0 (0.0 B)', $output);
+        $this->assertStringContainsString('uploads: 1 missing of 3 (1 found in an older place, 0 not found at all)', $output);
+    }
 }
