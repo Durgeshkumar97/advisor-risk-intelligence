@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\ClientIntake;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -26,13 +29,25 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $previousEmail = $user->email;
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
+        $user->fill($request->validated());
 
-        $request->user()->save();
+        DB::transaction(function () use ($user, $previousEmail): void {
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+
+                // The free-trial signup is tied to the user by email alone, and
+                // users:purge finds it, and the document uploaded with it, that
+                // way. It keeps the email as typed, hence LOWER().
+                ClientIntake::query()
+                    ->whereRaw('LOWER(email) = ?', [Str::lower($previousEmail)])
+                    ->update(['email' => $user->email]);
+            }
+
+            $user->save();
+        });
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
