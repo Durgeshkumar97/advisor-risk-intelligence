@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Portfolios\DeletePortfolioFilesAction;
 use App\Exceptions\PortfolioUploadException;
 use App\Http\Requests\StorePortfolioUploadRequest;
 use App\Jobs\ProcessPortfolioFile;
@@ -11,7 +12,6 @@ use App\Models\Subscription;
 use App\Services\PortfolioUploadService;
 use App\Services\ZipClientLayout;
 use App\Support\ExceptionScrubber;
-use App\Support\StoredFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -347,46 +347,31 @@ class PortfolioUploadController extends Controller
         return ['opened' => true, 'entry_count' => $entryCount, 'total_uncompressed_size' => $totalSize, 'client_count' => $clientCount + count($clientFolders)];
     }
 
-    public function destroy(int $id): RedirectResponse
+    /** The file, its report and, for a client from a ZIP, that ZIP and its bundle. */
+    public function destroy(int $id, DeletePortfolioFilesAction $deleteFiles): RedirectResponse
     {
-        $user = Auth::user();
-
         $file = PortfolioFile::findOrFail($id);
         $this->authorize('delete', $file);
 
-        if ($file->isProcessing()) {
-            return back()->with('error', 'Cannot delete a file that is currently being processed.');
-        }
-
         try {
-            // The upload, its PDF report and, for a ZIP, its bundle. The row is
-            // the only record of where they are, so it goes last and stays if
-            // any of them cannot be deleted.
-            foreach (StoredFile::fromPortfolioFile($file) as $stored) {
-                if (! $stored->delete()) {
-                    throw new \RuntimeException("Could not delete a stored file ({$stored->type}).");
-                }
-            }
-
-            $file->delete();
-
-            Log::info('Portfolio file deleted by user.', [
-                'portfolio_file_id' => $id,
-                'user_id' => $user->id,
-            ]);
-
-            return redirect()
-                ->route('portfolio.upload')
-                ->with('success', 'File "'.$file->original_name.'" deleted.');
-
+            $deleted = $deleteFiles->handle(PortfolioFile::whereKey($file->id));
         } catch (\Throwable $e) {
-            Log::error('Portfolio file deletion failed.', [
-                'portfolio_file_id' => $id,
-                'user_id' => $user->id,
-                'message' => ExceptionScrubber::message($e),
-            ]);
+            report($e);
 
             return back()->with('error', 'Deletion failed. Please try again.');
         }
+
+        if (! $deleted) {
+            return back()->with('error', 'Cannot delete a file that is currently being processed.');
+        }
+
+        Log::info('Portfolio file deleted by user.', [
+            'portfolio_file_id' => $id,
+            'user_id' => $file->user_id,
+        ]);
+
+        return redirect()
+            ->route('portfolio.upload')
+            ->with('success', 'File "'.$file->original_name.'" deleted.');
     }
 }

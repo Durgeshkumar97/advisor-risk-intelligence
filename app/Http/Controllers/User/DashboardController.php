@@ -51,9 +51,7 @@ class DashboardController extends Controller
         // first() matters: the latest ELIGIBLE row has to win, not the latest
         // row followed by a null.
         $risk = RiskScore::where('user_id', $user->id)
-            ->where(fn ($q) => $q
-                ->whereNull('meta->has_holdings')
-                ->orWhere('meta->has_holdings', true))
+            ->withHoldings()
             ->latest()
             ->first();
 

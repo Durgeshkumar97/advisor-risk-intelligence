@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Portfolio;
 use App\Models\PortfolioFile;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
@@ -49,6 +50,7 @@ class RepairStoredPathsTest extends TestCase
             'path' => 'portfolios/2026/06/a.zip', 'bundle_report_path' => 'portfolios/reports/2026/06/a-bundle.zip', 'status' => 'processed',
         ]);
         $this->client = $this->fileRow($this->user, [
+            'portfolio_id' => Portfolio::create(['user_id' => $this->user->id, 'name' => 'Client'])->id,
             'path' => 'portfolios/2026/06/b.csv', 'report_path' => 'portfolios/reports/2026/06/b.pdf', 'status' => 'processed',
             'meta' => ['extracted_from_zip_id' => $this->zip->id],
         ]);

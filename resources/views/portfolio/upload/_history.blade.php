@@ -180,11 +180,11 @@
                             ><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width:1rem;height:1rem;"><path fill-rule="evenodd" d="M10 3a.75.75 0 0 1 .75.75v10.638l3.96-4.158a.75.75 0 1 1 1.08 1.04l-5.25 5.5a.75.75 0 0 1-1.08 0l-5.25-5.5a.75.75 0 1 1 1.08-1.04l3.96 4.158V3.75A.75.75 0 0 1 10 3ZM3.25 15a.75.75 0 0 1 .75.75v2.5c0 .138.112.25.25.25h11.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 15.75 20H4.25A1.75 1.75 0 0 1 2.5 18.25v-2.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd" /></svg></a>
 
                             {{-- DELETE (not while processing) --}}
-                            @unless($file->isProcessing())
+                            @unless($file->isBeingProcessed())
                             <form
                                 method="POST"
                                 action="{{ route('portfolio.file.destroy', $file->id) }}"
-                                onsubmit="return confirm('Delete \'{{ addslashes($file->original_name) }}\'? This cannot be undone.')">
+                                onsubmit="return confirm('Delete \'{{ addslashes($file->original_name) }}\'?{{ empty($file->meta['extracted_from_zip_id']) ? '' : ' The ZIP it came from and its report bundle are deleted too; other clients keep their own reports.' }} This cannot be undone.')">
                                 @csrf
                                 @method('DELETE')
                                 <button

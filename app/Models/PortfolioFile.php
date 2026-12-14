@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -118,6 +119,58 @@ class PortfolioFile extends Model
     public function isFailed(): bool
     {
         return $this->status === self::STATUS_FAILED;
+    }
+
+    /** A file still "processing" after this long was abandoned by a killed worker. */
+    private const ABANDONED_AFTER_MINUTES = 60;
+
+    /** Whether a job may still be writing this file's report or bundle. */
+    public function isBeingProcessed(): bool
+    {
+        return $this->isProcessing() && $this->updated_at > now()->subMinutes(self::ABANDONED_AFTER_MINUTES);
+    }
+
+    public function isZip(): bool
+    {
+        return strtolower(pathinfo($this->path, PATHINFO_EXTENSION)) === 'zip';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DELETED PORTFOLIO
+    |--------------------------------------------------------------------------
+    |
+    | Deleting a portfolio now deletes its files' rows. Until December 2026 it
+    | left them, with portfolio_id set to null by the database, and left the
+    | ZIP and bundle the client was in. None of those may be opened again.
+    |
+    | A null portfolio_id alone does not mean that: before 6 October 2026 a
+    | single file could be uploaded without a portfolio, and before 1 June the
+    | files of a ZIP were given none. Those failed. So a row counts only if it
+    | has a client name (stored when a ZIP's client was given a portfolio) or a
+    | report (holdings cannot be stored without a portfolio).
+    |
+    */
+
+    /** @param  Builder<self>  $query */
+    public function scopeOfDeletedPortfolio(Builder $query): void
+    {
+        $query->whereNull('portfolio_id')
+            ->where(fn (Builder $q) => $q->whereNotNull('meta->client_name')->orWhereNotNull('report_path'));
+    }
+
+    /** For a ZIP: whether any client in it has been deleted. */
+    public function belongsToDeletedPortfolio(): bool
+    {
+        if (! $this->isZip()) {
+            return $this->portfolio_id === null && self::ofDeletedPortfolio()->whereKey($this->id)->exists();
+        }
+
+        $clients = self::where('meta->extracted_from_zip_id', $this->id);
+
+        // Fewer rows than files extracted: one was deleted on the upload page.
+        return $clients->count() < (int) ($this->meta['extracted_files_count'] ?? 0)
+            || $clients->ofDeletedPortfolio()->exists();
     }
 
     /*

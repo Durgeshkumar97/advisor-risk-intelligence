@@ -52,6 +52,17 @@ class RiskScore extends Model
         return $query->where('user_id', $userId);
     }
 
+    /**
+     * Leaves out the empty scores written daily, until September 2026, for
+     * users with no holdings. Scores from before the flag existed are kept.
+     */
+    public function scopeWithHoldings($query)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereNull('meta->has_holdings')
+            ->orWhere('meta->has_holdings', true));
+    }
+
     /*
     |--------------------------------------------------------------------------
     | HELPERS

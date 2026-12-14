@@ -20,11 +20,13 @@ class PortfolioFilePolicy
     |--------------------------------------------------------------------------
     | VIEW / DOWNLOAD
     |--------------------------------------------------------------------------
+    | Covers the file, its report and its bundle. Not once the client's
+    | portfolio has been deleted; the owner can still delete the file.
     */
 
     public function view(User $user, PortfolioFile $file): Response
     {
-        return $user->id === $file->user_id
+        return $user->id === $file->user_id && ! $file->belongsToDeletedPortfolio()
             ? Response::allow()
             : Response::denyWithStatus(404);
     }
