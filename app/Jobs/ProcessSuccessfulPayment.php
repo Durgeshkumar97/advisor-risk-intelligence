@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Payment;
 use App\Services\Notifications\PaymentSuccessNotification;
 use App\Services\SubscriptionService;
+use App\Support\ExceptionScrubber;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -81,7 +82,7 @@ class ProcessSuccessfulPayment implements ShouldQueue
             'order_id' => $this->payment->order_id,
             'gateway_payment_id' => $this->payment->payment_id,
             'attempts' => $this->attempts(),
-            'message' => $exception?->getMessage(),
+            'message' => $exception === null ? null : ExceptionScrubber::message($exception),
         ]);
 
         try {
@@ -102,7 +103,7 @@ class ProcessSuccessfulPayment implements ShouldQueue
         } catch (\Throwable $e) {
             Log::critical('ProcessSuccessfulPayment: could not flag payment for review.', [
                 'payment_id' => $this->payment->id,
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
         }
 

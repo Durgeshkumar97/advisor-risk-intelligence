@@ -47,11 +47,8 @@ class LogPortfolioFileUpload
                 |--------------------------------------------------------------------------
                 */
 
-                'original_name' => $file->original_name,
-
-                'stored_name' => $file->stored_name,
-
-                'path' => $file->path,
+                // Never original_name: advisors name files after their clients.
+                'extension' => $file->meta['extension'] ?? null,
 
                 'mime_type' => $file->mime_type,
 

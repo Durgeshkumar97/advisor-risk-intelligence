@@ -53,6 +53,14 @@ return [
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#send_default_pii
     'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
 
+    // Never send the submitted form. On a failed upload it holds the client's
+    // name and the uploaded file's name. Deliberately not an env setting.
+    'max_request_body_size' => 'none',
+
+    // Removes the query string and the Referer header (set-password links carry ?email=)
+    'before_send' => [\App\Support\SentryRequestScrubber::class, 'beforeSend'],
+    'before_send_transaction' => [\App\Support\SentryRequestScrubber::class, 'beforeSend'],
+
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#ignore_exceptions
     // 'ignore_exceptions' => [],
 
@@ -67,8 +75,9 @@ return [
         // Capture Laravel logs as breadcrumbs
         'logs' => env('SENTRY_BREADCRUMBS_LOGS_ENABLED', true),
 
-        // Capture Laravel cache events (hits, writes etc.) as breadcrumbs
-        'cache' => env('SENTRY_BREADCRUMBS_CACHE_ENABLED', true),
+        // Off, and not an env setting: cache keys hold stock symbols and, for
+        // the login limiter, the email address that was typed.
+        'cache' => false,
 
         // Capture Livewire components like routes as breadcrumbs
         'livewire' => env('SENTRY_BREADCRUMBS_LIVEWIRE_ENABLED', true),
@@ -121,8 +130,8 @@ return [
         // Capture HTTP client requests as spans
         'http_client_requests' => env('SENTRY_TRACE_HTTP_CLIENT_REQUESTS_ENABLED', true),
 
-        // Capture Laravel cache events (hits, writes etc.) as spans
-        'cache' => env('SENTRY_TRACE_CACHE_ENABLED', true),
+        // Off for the same reason as the cache breadcrumbs above
+        'cache' => false,
 
         // Capture Redis operations as spans (this enables Redis events in Laravel)
         'redis_commands' => env('SENTRY_TRACE_REDIS_COMMANDS', false),

@@ -8,6 +8,7 @@ use App\Models\Portfolio;
 use App\Models\User;
 use App\Services\Notifications\WelcomeSetPasswordNotification;
 use App\Services\UserAccountRecoveryService;
+use App\Support\ExceptionScrubber;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -144,7 +145,7 @@ class StoreIfaTrialLeadAction
 
             Log::error('IFA free trial lead storage failed.', [
                 'email_hash' => $this->hashValue($validated['email'] ?? null),
-                'message' => $exception->getMessage(),
+                'message' => ExceptionScrubber::message($exception),
             ]);
 
             throw $exception;

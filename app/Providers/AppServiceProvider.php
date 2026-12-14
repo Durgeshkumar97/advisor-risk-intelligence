@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Models\Plan;
+use App\Support\ExceptionScrubber;
 use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
@@ -146,6 +148,21 @@ class AppServiceProvider extends ServiceProvider
                     $event->task->exitCode,
                 )));
             }
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | FAILED JOBS KEEP NO PERSONAL VALUES
+        |--------------------------------------------------------------------------
+        |
+        | The queue worker writes the exception to failed_jobs before it reports
+        | it, so the exception handler's scrubbing would come too late. This
+        | listener is registered before the worker's own and so runs first.
+        |
+        */
+
+        Event::listen(function (JobFailed $event): void {
+            ExceptionScrubber::scrub($event->exception);
         });
 
         /*

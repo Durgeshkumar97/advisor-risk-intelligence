@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ExceptionScrubber;
 use Illuminate\Support\Facades\Log;
 use Razorpay\Api\Api;
 
@@ -72,7 +73,7 @@ class RazorpayService
         } catch (\Throwable $e) {
 
             Log::error('Razorpay signature verification failed', [
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
 
             return false;

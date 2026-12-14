@@ -7,6 +7,7 @@ use App\Jobs\ProcessSuccessfulPayment;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Support\ExceptionScrubber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -117,7 +118,7 @@ class CheckoutController extends Controller
             Log::warning('Checkout success: signature verification failed', [
                 'ip' => $request->ip(),
                 'order_id' => $validated['razorpay_order_id'],
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
 
             return response()->json(
@@ -128,7 +129,7 @@ class CheckoutController extends Controller
             Log::critical('Checkout success: verification threw unexpected error', [
                 'ip' => $request->ip(),
                 'order_id' => $validated['razorpay_order_id'],
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
 
             return response()->json(
@@ -158,7 +159,7 @@ class CheckoutController extends Controller
                 'payment_id' => $payment->id,
                 'order_id' => $validated['razorpay_order_id'],
                 'ip' => $request->ip(),
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
 
             return response()->json(

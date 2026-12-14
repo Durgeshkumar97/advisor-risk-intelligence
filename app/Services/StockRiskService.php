@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ExceptionScrubber;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -176,7 +177,7 @@ class StockRiskService
     {
         if ($this->url === '') {
             Log::warning('StockRiskService: RISK_SERVICE_URL is not configured.', [
-                'symbols' => $symbols,
+                'symbol_count' => count($symbols),
             ]);
 
             return [];
@@ -194,7 +195,7 @@ class StockRiskService
             if (! $response->successful()) {
                 Log::error('StockRiskService: risk_service returned an error response.', [
                     'status' => $response->status(),
-                    'symbols' => $symbols,
+                    'symbol_count' => count($symbols),
                 ]);
 
                 return [];
@@ -208,8 +209,8 @@ class StockRiskService
 
         } catch (\Throwable $e) {
             Log::error('StockRiskService: risk_service unreachable.', [
-                'message' => $e->getMessage(),
-                'symbols' => $symbols,
+                'message' => ExceptionScrubber::message($e),
+                'symbol_count' => count($symbols),
             ]);
 
             return [];
@@ -230,8 +231,8 @@ class StockRiskService
         if (! in_array($riskLevel, self::RISK_LEVELS, true)) {
             if (! empty($raw['error'])) {
                 Log::warning('StockRiskService: symbol classification failed upstream.', [
-                    'symbol' => $raw['symbol'] ?? null,
-                    'error' => $raw['error'],
+                    // The reason without the holding it is about.
+                    'error' => str_ireplace((string) ($raw['symbol'] ?? ''), '?', is_string($raw['error']) ? $raw['error'] : 'not text'),
                 ]);
             }
 

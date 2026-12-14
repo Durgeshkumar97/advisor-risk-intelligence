@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Payments\CreateRazorpayOrderAction;
 use App\Models\Payment;
 use App\Models\Plan;
+use App\Support\ExceptionScrubber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -121,7 +122,7 @@ class PaymentController extends Controller
             Log::error('Payment create: order creation failed', [
                 'ip' => $request->ip(),
                 'plan' => $validated['plan'],
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
                 // Do NOT log full trace in production — too verbose; use Sentry/Flare instead
@@ -208,7 +209,7 @@ class PaymentController extends Controller
             Log::error('Payment failure: status update failed', [
                 'order_id' => $validated['order_id'] ?? null,
                 'ip' => $request->ip(),
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
             ]);

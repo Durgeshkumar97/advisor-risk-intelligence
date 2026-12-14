@@ -16,6 +16,7 @@ use App\Services\RiskEngine\PortfolioParser;
 use App\Services\RiskEngine\PortfolioRiskCalculator;
 use App\Services\StockRiskService;
 use App\Services\ZipClientLayout;
+use App\Support\ExceptionScrubber;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -110,7 +111,9 @@ class ProcessPortfolioFile implements ShouldQueue
             Log::info('ProcessPortfolioFile: started.', [
                 'id' => $file->id,
                 'user_id' => $file->user_id,
-                'filename' => $file->original_name,
+                // Never original_name: advisors name files after their clients.
+                'extension' => strtolower(pathinfo($file->path, PATHINFO_EXTENSION)),
+                'file_size' => $file->file_size,
             ]);
 
             if (! Storage::disk(self::DISK)->exists($file->path)) {
@@ -140,7 +143,8 @@ class ProcessPortfolioFile implements ShouldQueue
             Log::info('ProcessPortfolioFile: parsed.', [
                 'id' => $file->id,
                 'rows_found' => count($holdings),
-                'parse_errors' => $parseErrors,
+                // A count: the messages can name the source file.
+                'parse_errors' => count($parseErrors),
             ]);
 
             $this->assertAllAmountsAreRupees($holdings);
@@ -457,7 +461,7 @@ class ProcessPortfolioFile implements ShouldQueue
                 } catch (\Throwable $e) {
                     Log::error('ProcessPortfolioFile: failed to dispatch report emails.', [
                         'id' => $file->id,
-                        'message' => $e->getMessage(),
+                        'message' => ExceptionScrubber::message($e),
                     ]);
                 }
             }
@@ -487,7 +491,7 @@ class ProcessPortfolioFile implements ShouldQueue
             Log::error('ProcessPortfolioFile: failed.', [
                 'id' => $file->id,
                 'user_id' => $file->user_id,
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
                 'trace' => $e->getTraceAsString(),
             ]);
 
@@ -636,7 +640,7 @@ class ProcessPortfolioFile implements ShouldQueue
             if (! empty($rejectedEntries)) {
                 Log::warning('ZIP extraction: rejected unsafe entry names before extraction.', [
                     'portfolio_file_id' => $file->id,
-                    'rejected_entries' => $rejectedEntries,
+                    'rejected_count' => count($rejectedEntries),
                 ]);
             }
 
@@ -819,7 +823,7 @@ class ProcessPortfolioFile implements ShouldQueue
 
                 Log::warning('ZIP extraction: no valid files found.', [
                     'portfolio_file_id' => $file->id,
-                    'skip_reasons' => $skipReasons,
+                    'skipped' => count($skipReasons),
                 ]);
 
                 return;

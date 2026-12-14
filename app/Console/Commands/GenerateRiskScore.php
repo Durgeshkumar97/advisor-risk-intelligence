@@ -8,6 +8,7 @@ use App\Models\RiskScore;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\RiskEngine\PortfolioRiskCalculator;
+use App\Support\ExceptionScrubber;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -78,11 +79,10 @@ class GenerateRiskScore extends Command
                 $failed++;
                 Log::error('risk:generate — user failed.', [
                     'user_id' => $user->id,
-                    'email' => $user->email,
-                    'message' => $e->getMessage(),
+                    'message' => ExceptionScrubber::message($e),
                     'trace' => $e->getTraceAsString(),
                 ]);
-                $this->error("  ✗ {$user->email} — {$e->getMessage()}");
+                $this->error("  ✗ user #{$user->id} — ".ExceptionScrubber::message($e));
             }
         }
 
@@ -130,10 +130,9 @@ class GenerateRiskScore extends Command
         if ($assets->isEmpty()) {
             Log::info('risk:generate — no holdings, nothing scored.', [
                 'user_id' => $user->id,
-                'email' => $user->email,
             ]);
 
-            $this->line("  – {$user->email} — no portfolio holdings yet, nothing scored.");
+            $this->line("  – user #{$user->id} — no portfolio holdings yet, nothing scored.");
 
             return false;
         }
@@ -192,7 +191,6 @@ class GenerateRiskScore extends Command
 
             Log::info('risk:generate — signal sent.', [
                 'user_id' => $user->id,
-                'email' => $user->email,
                 'score' => $score,
                 'risk_level' => $riskLevel,
                 'assets' => $assets->count(),
@@ -204,8 +202,8 @@ class GenerateRiskScore extends Command
         }
 
         $this->line(sprintf(
-            '  ✓ %s — Score: %d (%s) | Assets: %d | %s',
-            $user->email,
+            '  ✓ user #%d — Score: %d (%s) | Assets: %d | %s',
+            $user->id,
             round($score),
             $riskLevel,
             $assets->count(),

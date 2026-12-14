@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Support\ExceptionScrubber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -75,7 +76,7 @@ class SubscriptionController extends Controller
             Log::error('Subscription cancellation failed.', [
                 'user_id' => $user->id,
                 'subscription_id' => $subscription->id,
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
 
             return redirect()->route('subscription.index')

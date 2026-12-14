@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessSuccessfulPayment;
 use App\Models\Payment;
 use App\Models\Subscription;
+use App\Support\ExceptionScrubber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -155,7 +156,7 @@ class WebhookController extends Controller
 
         } catch (\Throwable $e) {
             Log::error('Razorpay webhook: processing failed', [
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
                 'order_id' => $entity['order_id'] ?? null,
@@ -249,7 +250,7 @@ class WebhookController extends Controller
 
         } catch (\Throwable $e) {
             Log::error('Razorpay webhook: refund processing failed', [
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
                 'order_id' => $entity['order_id'] ?? null,

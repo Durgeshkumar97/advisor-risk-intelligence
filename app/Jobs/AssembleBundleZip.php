@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Mail\BundleReportMail;
 use App\Models\PortfolioFile;
 use App\Services\ZipClientLayout;
+use App\Support\ExceptionScrubber;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -125,7 +126,7 @@ class AssembleBundleZip implements ShouldQueue
         } catch (\Throwable $e) {
             Log::error('AssembleBundleZip: failed.', [
                 'parent_id' => $this->parentFileId,
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
 
             if (! $assembled && $parent) {

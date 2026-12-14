@@ -1,10 +1,16 @@
 <?php
 
+use App\Support\ExceptionScrubber;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Sentry\Laravel\Integration;
+
+// A stack trace otherwise holds the arguments of every call in it: in the log
+// the start of each string, in Sentry the whole value. Either can be a client's
+// name. Set here because php.ini differs between machines.
+ini_set('zend.exception_ignore_args', '1');
 
 return Application::configure(basePath: dirname(__DIR__))
 
@@ -168,6 +174,10 @@ return Application::configure(basePath: dirname(__DIR__))
     })
 
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Before anything is logged or sent to Sentry: a database error's
+        // message holds the values of the statement that failed.
+        $exceptions->map(fn (\Throwable $e) => ExceptionScrubber::scrub($e));
+
         Integration::handles($exceptions);
 
         // A job reports its own failure and then rethrows so the queue records

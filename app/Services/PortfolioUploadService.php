@@ -7,6 +7,7 @@ use App\Exceptions\PortfolioUploadException;
 use App\Models\Portfolio;
 use App\Models\PortfolioFile;
 use App\Rules\PortfolioFileType;
+use App\Support\ExceptionScrubber;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -147,9 +148,9 @@ class PortfolioUploadService
 
                     'portfolio_id' => $portfolioId,
 
-                    'original_name' => $file->getClientOriginalName(),
+                    'extension' => $this->safeExtension($file),
 
-                    'stored_path' => $storedPath,
+                    'file_size' => $portfolioFile->file_size,
                 ]
             );
 
@@ -183,9 +184,9 @@ class PortfolioUploadService
 
                     'portfolio_id' => $portfolioId,
 
-                    'file_name' => $file->getClientOriginalName(),
+                    'extension' => $this->safeExtension($file),
 
-                    'message' => $e->getMessage(),
+                    'message' => ExceptionScrubber::message($e),
 
                     'trace' => $e->getTraceAsString(),
                 ]
@@ -313,9 +314,9 @@ class PortfolioUploadService
 
                     'user_id' => $userId,
 
-                    'file_name' => $file->getClientOriginalName(),
+                    'extension' => $this->safeExtension($file),
 
-                    'message' => $e->getMessage(),
+                    'message' => ExceptionScrubber::message($e),
                 ]
             );
 
@@ -361,7 +362,7 @@ class PortfolioUploadService
 
                     'path' => $path,
 
-                    'message' => $e->getMessage(),
+                    'message' => ExceptionScrubber::message($e),
                 ]
             );
         }

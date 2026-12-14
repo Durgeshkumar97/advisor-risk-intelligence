@@ -10,6 +10,7 @@ use App\Models\PortfolioFile;
 use App\Models\Subscription;
 use App\Services\PortfolioUploadService;
 use App\Services\ZipClientLayout;
+use App\Support\ExceptionScrubber;
 use App\Support\StoredFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -212,7 +213,7 @@ class PortfolioUploadController extends Controller
             $createdPortfolio?->delete();
 
             Log::warning('Portfolio upload business error.', [
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
                 'user_id' => $user->id,
             ]);
 
@@ -225,7 +226,7 @@ class PortfolioUploadController extends Controller
             $createdPortfolio?->delete();
 
             Log::error('Portfolio upload failed unexpectedly.', [
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
                 'trace' => $e->getTraceAsString(),
                 'user_id' => $user->id,
             ]);
@@ -382,7 +383,7 @@ class PortfolioUploadController extends Controller
             Log::error('Portfolio file deletion failed.', [
                 'portfolio_file_id' => $id,
                 'user_id' => $user->id,
-                'message' => $e->getMessage(),
+                'message' => ExceptionScrubber::message($e),
             ]);
 
             return back()->with('error', 'Deletion failed. Please try again.');

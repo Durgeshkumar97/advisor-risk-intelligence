@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\ExceptionScrubber;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -81,8 +82,8 @@ class BackupDatabase extends Command
                 'size_bytes' => $sizeBytes,
             ]);
         } catch (Throwable $e) {
-            Log::error('BackupDatabase: dump generation failed', ['error' => $e->getMessage()]);
-            $this->error('Dump failed: '.$e->getMessage());
+            Log::error('BackupDatabase: dump generation failed', ['error' => ExceptionScrubber::message($e)]);
+            $this->error('Dump failed: '.ExceptionScrubber::message($e));
 
             return Command::FAILURE;
         }
