@@ -15,7 +15,7 @@ use Throwable;
  * failed insert names the client, the uploaded file and the holding. That text
  * goes to the log, to Sentry and to the failed_jobs table. What is kept is
  * enough to fix the fault: the SQL state, the table and column, and the
- * statement with "?" where the values were.
+ * statement with "?" where the values were. Tokens in URLs go as well.
  */
 final class ExceptionScrubber
 {
@@ -93,6 +93,6 @@ final class ExceptionScrubber
 
     private static function redact(string $message): string
     {
-        return preg_replace([self::EMAIL, self::PAN], ['[email]', '[pan]'], $message) ?? '[message could not be checked for personal data]';
+        return preg_replace([self::EMAIL, self::PAN], ['[email]', '[pan]'], UrlTokenScrubber::text($message)) ?? '[message could not be checked for personal data]';
     }
 }

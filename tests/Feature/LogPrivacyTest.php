@@ -9,9 +9,6 @@ use App\Models\PortfolioAsset;
 use App\Models\PortfolioFile;
 use App\Models\User;
 use App\Services\StockRiskService;
-use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -23,10 +20,8 @@ use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Sentry\Breadcrumb;
-use Sentry\Event;
-use Sentry\SentrySdk;
 use Tests\Support\BrokerExportFixtures;
+use Tests\Support\CapturesLogsAndSentry;
 use Tests\TestCase;
 
 require_once __DIR__.'/../Support/SharedFixtures.php';
@@ -41,59 +36,20 @@ require_once __DIR__.'/../Support/SharedFixtures.php';
  */
 class LogPrivacyTest extends TestCase
 {
-    use RefreshDatabase;
+    use CapturesLogsAndSentry, RefreshDatabase;
 
     /** Any of these in the output is a leak. Compared without regard to case. */
     private const PERSONAL = ['Zorvath', 'Quillon', 'Plumbago', 'advisor.privacy@example.test', 'ZZPRV1234Q'];
 
     private const FILENAME = 'Zorvath Quillon ZZPRV1234Q.csv';
 
-    /** @var list<Event> */
-    private array $events = [];
-
-    /** @var list<Breadcrumb> */
-    private array $breadcrumbs = [];
-
-    private string $logFile;
-
     private User $user;
-
-    /**
-     * Sentry listens for log lines only if a DSN is set when the app boots.
-     * Nothing is sent: the address is unreachable, and setUp() drops every
-     * event after recording it.
-     */
-    public function createApplication()
-    {
-        $app = require Application::inferBasePath().'/bootstrap/app.php';
-        $app->afterBootstrapping(LoadConfiguration::class, fn () => $app->make('config')->set('sentry.dsn', 'http://public@127.0.0.1:1/1'));
-        $app->make(Kernel::class)->bootstrap();
-
-        return $app;
-    }
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $options = SentrySdk::getCurrentHub()->getClient()->getOptions();
-        $configured = $options->getBeforeSendCallback();
-        $options->setBeforeSendCallback(function (Event $event, $hint) use ($configured): ?Event {
-            $this->events[] = $configured($event, $hint);
-
-            return null;
-        });
-        $options->setBeforeBreadcrumbCallback(function (Breadcrumb $breadcrumb): Breadcrumb {
-            return $this->breadcrumbs[] = $breadcrumb;
-        });
-
-        $this->logFile = sys_get_temp_dir().'/log-privacy-'.Str::uuid().'.log';
-        config([
-            'logging.default' => 'single',
-            'logging.channels.single.path' => $this->logFile,
-            'logging.channels.single.level' => 'debug',
-        ]);
-        Log::forgetChannel('single');
+        $this->captureLogsAndSentry();
 
         Mail::fake();
         Storage::fake('portfolios');
@@ -104,7 +60,7 @@ class LogPrivacyTest extends TestCase
 
     protected function tearDown(): void
     {
-        File::delete($this->logFile);
+        $this->deleteCapturedLog();
         parent::tearDown();
     }
 
@@ -124,24 +80,6 @@ class LogPrivacyTest extends TestCase
         $this->actingAs($this->user)
             ->withHeaders(['Content-Length' => '900'])
             ->post(route('portfolio.upload.store'), $fields + ['file' => $file]);
-    }
-
-    private function loggedText(): string
-    {
-        return File::exists($this->logFile) ? File::get($this->logFile) : '';
-    }
-
-    /** Everything Sentry was given, as one string. */
-    private function sentryText(): string
-    {
-        return json_encode([
-            array_map(fn (Breadcrumb $b) => [$b->getMessage(), $b->getMetadata()], $this->breadcrumbs),
-            array_map(fn (Event $e) => [
-                $e->getMessage(), $e->getRequest(), $e->getExtra(), $e->getTags(), $e->getContexts(),
-                $e->getUser()?->getEmail(), $e->getUser()?->getUsername(),
-                array_map(fn ($x) => $x->getValue(), $e->getExceptions()),
-            ], $this->events),
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
 
     /** @param  string  $expected  a line that must be there, so an empty log cannot pass */
