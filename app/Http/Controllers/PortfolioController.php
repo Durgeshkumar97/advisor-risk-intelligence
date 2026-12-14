@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Portfolios\DeletePortfolioAction;
 use App\Models\Portfolio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PortfolioController extends Controller
@@ -120,73 +118,30 @@ class PortfolioController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | DESTROY — delete a portfolio and all its physical files
+    | DESTROY — delete a portfolio, its files, reports and scores
     |--------------------------------------------------------------------------
-    |
-    | Files are deleted from storage first, then the DB record is removed.
-    | The DB cascade handles portfolio_files rows automatically.
-    |
-    | Wrapped in a transaction + try/catch so a storage failure does not
-    | leave the DB record orphaned (or vice versa).
-    |
     */
 
-    public function destroy(int $id): RedirectResponse
+    public function destroy(int $id, DeletePortfolioAction $deletePortfolio): RedirectResponse
     {
         $portfolio = Portfolio::query()
             ->where('user_id', Auth::id())
-            ->with('files')          // eager-load to avoid N+1 in the loop
             ->findOrFail($id);
 
         try {
-
-            DB::transaction(function () use ($portfolio) {
-
-                /*
-                |----------------------------------------------------------------------
-                | Delete physical files first.
-                | If Storage::delete() fails we throw so the transaction rolls back
-                | and the DB record is preserved — no orphaned rows.
-                |----------------------------------------------------------------------
-                */
-                foreach ($portfolio->files as $file) {
-
-                    if (! Storage::disk('portfolios')->delete($file->path)) {
-
-                        Log::error('Portfolio destroy: failed to delete storage file', [
-                            'portfolio_id' => $portfolio->id,
-                            'file_id' => $file->id,
-                            'path' => $file->path,
-                            'user_id' => Auth::id(),
-                        ]);
-
-                        throw new \RuntimeException(
-                            "Could not delete file [{$file->path}] from storage."
-                        );
-                    }
-                }
-
-                /*
-                |----------------------------------------------------------------------
-                | Delete the DB record — cascades to portfolio_files via constraint.
-                | Also handle assets if they have physical storage.
-                |----------------------------------------------------------------------
-                */
-                $portfolio->delete();
-            });
+            $deleted = $deletePortfolio->handle($portfolio);
         } catch (\Throwable $e) {
-
-            Log::error('Portfolio destroy: failed', [
-                'portfolio_id' => $portfolio->id,
-                'user_id' => Auth::id(),
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
+            report($e);
 
             return redirect()
                 ->route('portfolio.manage')
                 ->with('error', 'Could not delete portfolio. Please try again.');
+        }
+
+        if (! $deleted) {
+            return redirect()
+                ->route('portfolio.manage')
+                ->with('error', 'This portfolio is still being processed. Please try again in a few minutes.');
         }
 
         return redirect()

@@ -6,6 +6,7 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\WhitespacePathNormalizer;
+use Throwable;
 
 /**
  * One file belonging to a user, as a database row refers to it.
@@ -138,6 +139,32 @@ final readonly class StoredFile
         }
 
         return $deleted;
+    }
+
+    /**
+     * Tries every file even after one fails, so that a single stuck file does
+     * not keep the others on disk as well.
+     *
+     * @param  iterable<self>  $files
+     * @return array<string, int> how many could not be deleted, by type; empty when all are gone
+     */
+    public static function deleteAll(iterable $files): array
+    {
+        $failures = [];
+
+        foreach ($files as $file) {
+            try {
+                $deleted = $file->delete();
+            } catch (Throwable) {
+                $deleted = false;
+            }
+
+            if (! $deleted) {
+                $failures[$file->type] = ($failures[$file->type] ?? 0) + 1;
+            }
+        }
+
+        return $failures;
     }
 
     /**

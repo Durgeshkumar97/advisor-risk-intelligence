@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\ExceptionScrubber;
 use App\Support\StoredFile;
 use Illuminate\Console\Command;
 use Illuminate\Database\Query\Builder;
@@ -89,10 +90,10 @@ class PurgeDeletedUsers extends Command
                 Log::error('PurgeDeletedUsers: failed to purge user', [
                     'id' => $user->id,
                     'email_hash' => hash('sha256', $user->email),
-                    'error' => $e->getMessage(),
+                    'error' => ExceptionScrubber::message($e),
                 ]);
 
-                $this->error("Failed to purge user #{$user->id}: {$e->getMessage()}");
+                $this->error("Failed to purge user #{$user->id}: ".ExceptionScrubber::message($e));
 
                 $failed++;
             }
@@ -132,7 +133,12 @@ class PurgeDeletedUsers extends Command
         $files = $this->storedFiles($user);
         $counts = $this->countFiles($files);
 
-        $this->deleteFiles($files);
+        $failures = StoredFile::deleteAll($files);
+
+        if ($failures !== []) {
+            // Counts only: an old signup document's filename can name a client.
+            throw new RuntimeException('Could not delete from storage: '.$this->summarise($failures).'. Rows kept for the next run.');
+        }
 
         $portfolioIds = DB::table('portfolios')->where('user_id', $user->id)->pluck('id');
 
@@ -190,34 +196,6 @@ class PurgeDeletedUsers extends Command
             ->map(fn (string $path) => StoredFile::fromSignupDocument($path));
 
         return [...$portfolioFiles, ...$signupDocuments];
-    }
-
-    /**
-     * Tries every file even after one fails, so that a single stuck file does
-     * not keep the others on disk as well.
-     *
-     * @param  list<StoredFile>  $files
-     */
-    private function deleteFiles(array $files): void
-    {
-        $failures = [];
-
-        foreach ($files as $file) {
-            try {
-                $deleted = $file->delete();
-            } catch (Throwable) {
-                $deleted = false;
-            }
-
-            if (! $deleted) {
-                $failures[$file->type] = ($failures[$file->type] ?? 0) + 1;
-            }
-        }
-
-        if ($failures !== []) {
-            // Counts only: an old signup document's filename can name a client.
-            throw new RuntimeException('Could not delete from storage: '.$this->summarise($failures).'. Rows kept for the next run.');
-        }
     }
 
     /**

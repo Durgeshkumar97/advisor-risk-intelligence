@@ -106,7 +106,7 @@
                 {{-- DELETE --}}
                 @if($portfolios->count() > 1)
                 <form method="POST" action="{{ route('portfolio.destroy', $portfolio->id) }}"
-                      onsubmit="return confirm('Delete \'{{ addslashes($portfolio->name) }}\'? All assets and file records will be removed.');">
+                      onsubmit="return confirm('Delete \'{{ addslashes($portfolio->name) }}\'? Its holdings, files, reports and scores will be deleted. If it came from a ZIP, that ZIP and its report bundle are deleted too; other clients keep their own reports.');">
                     @csrf
                     @method('DELETE')
                     <button type="submit" style="padding:.5rem 1rem;border-radius:8px;border:1px solid rgba(239,68,68,.3);font-size:.8rem;font-weight:600;background:transparent;color:#fca5a5;cursor:pointer;white-space:nowrap;">
