@@ -104,8 +104,8 @@ SESSION_SECURE_COOKIE=true           # HTTPS-only cookie; config defaults to tru
 SESSION_LIFETIME=120                 # advisor idle timeout, minutes
 SESSION_ADMIN_LIFETIME=15            # /admin idle timeout, enforced by AdminOnly
 
-# Market risk sync (market-risk:sync reads this CSV)
-MARKET_RISK_CSV_PATH=/full/path/to/nifty500_enriched.csv
+# Market risk sync: not scheduled, nothing produces this CSV (see routes/console.php)
+# MARKET_RISK_CSV_PATH=/full/path/to/nifty500_enriched.csv
 
 # Mail (Hostinger SMTP — already configured)
 MAIL_MAILER=smtp

@@ -16,7 +16,8 @@ use Tests\TestCase;
  * Laravel already reports a failing FOREGROUND scheduled command. A command
  * scheduled with runInBackground() gets its exit code later, in a separate
  * `schedule:finish` process, and the framework reports nothing there — which
- * is how market-risk:sync exited 1 every day without anyone being told.
+ * is how market-risk:sync, since unscheduled, exited 1 every day without
+ * anyone being told.
  */
 class ScheduledTaskFailureReportingTest extends TestCase
 {
@@ -35,40 +36,30 @@ class ScheduledTaskFailureReportingTest extends TestCase
         return $event;
     }
 
-    public function test_market_risk_sync_is_a_background_task(): void
+    public function test_the_queue_worker_is_a_background_task(): void
     {
         // The premise of this file: if it stops being a background task the
         // framework reports its failures itself.
-        $this->assertTrue($this->scheduled('market-risk:sync')->runInBackground);
+        $this->assertTrue($this->scheduled('queue:work')->runInBackground);
     }
 
     public function test_a_background_scheduled_command_that_exits_non_zero_is_reported(): void
     {
         Exceptions::fake();
 
-        // What the scheduler runs when the background process ends with exit code 1.
-        $this->artisan('schedule:finish', ['id' => $this->scheduled('market-risk:sync')->mutexName(), 'code' => '1']);
+        // What the scheduler runs when the background process is killed for using too much memory.
+        $this->artisan('schedule:finish', ['id' => $this->scheduled('queue:work')->mutexName(), 'code' => '137']);
 
-        Exceptions::assertReported(fn (\RuntimeException $e) => str_contains($e->getMessage(), 'market-risk:sync')
-            && str_contains($e->getMessage(), 'failed with exit code [1]'));
+        Exceptions::assertReported(fn (\RuntimeException $e) => str_contains($e->getMessage(), 'queue:work')
+            && str_contains($e->getMessage(), 'failed with exit code [137]'));
     }
 
     public function test_a_background_scheduled_command_that_succeeds_reports_nothing(): void
     {
         Exceptions::fake();
 
-        $this->artisan('schedule:finish', ['id' => $this->scheduled('market-risk:sync')->mutexName(), 'code' => '0']);
+        $this->artisan('schedule:finish', ['id' => $this->scheduled('queue:work')->mutexName(), 'code' => '0']);
 
         Exceptions::assertNothingReported();
-    }
-
-    public function test_the_queue_worker_the_other_background_task_is_covered_too(): void
-    {
-        Exceptions::fake();
-
-        $this->artisan('schedule:finish', ['id' => $this->scheduled('queue:work')->mutexName(), 'code' => '137']);
-
-        Exceptions::assertReported(fn (\RuntimeException $e) => str_contains($e->getMessage(), 'queue:work')
-            && str_contains($e->getMessage(), 'failed with exit code [137]'));
     }
 }

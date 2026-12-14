@@ -109,6 +109,21 @@ return Application::configure(basePath: dirname(__DIR__))
 
         /*
         |--------------------------------------------------------------------------
+        | OLD FAILED JOBS (daily at 02:45, before the backup copies them)
+        |--------------------------------------------------------------------------
+        |
+        | A failed job's payload can hold a set-password link with an email. After
+        | 7 days it can no longer be retried; a payment that was not fulfilled is
+        | still marked requires_review in the payments table.
+        |
+        */
+
+        $schedule->command('queue:prune-failed --hours=168')
+            ->dailyAt('02:45')
+            ->withoutOverlapping(10);
+
+        /*
+        |--------------------------------------------------------------------------
         | DAILY DATABASE BACKUP (03:00 — off-peak, after risk:generate at 08:00
         | and away from queue:work's every-minute cycle)
         |--------------------------------------------------------------------------

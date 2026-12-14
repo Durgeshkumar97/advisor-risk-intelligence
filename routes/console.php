@@ -1,22 +1,19 @@
 <?php
 
-use Illuminate\Support\Facades\Schedule;
-
 /*
 |--------------------------------------------------------------------------
 | Console Routes
 |--------------------------------------------------------------------------
+|
+| The schedule is in bootstrap/app.php.
+|
+| market-risk:sync is deliberately NOT scheduled. It reads a CSV (see
+| market_risk_csv_path in config/risk.php) that nothing produces: the job that
+| would write it was never deployed, so the command failed every day and each
+| failure was reported to Sentry. Reports are unaffected: with no snapshot,
+| scoring uses RISK_MARKET_MULTIPLIER, as it always has.
+|
+| The command still works by hand. Schedule it again once something delivers
+| the CSV daily, in bootstrap/app.php with the other commands.
+|
 */
-
-// Market risk snapshot — runs daily after NSE market close (3:30 PM IST = 10:00 UTC)
-// 5-minute mutex rather than withoutOverlapping()'s 1440-minute default: with
-// runInBackground(), a SIGKILLed run never reaches schedule:finish to release
-// the lock, which would suppress the next day's sync too. This command reads a
-// CSV and performs one upsert, so it never legitimately runs that long.
-Schedule::command('market-risk:sync')
-    ->dailyAt('10:00')
-    ->withoutOverlapping(5)
-    ->runInBackground()
-    ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('market-risk:sync failed');
-    });
